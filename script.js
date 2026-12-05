@@ -1,5 +1,5 @@
 // ============================================================================
-// Monish’s Watchlist — Clean, Simple & Fast (10/10 Cinephile Edition)
+// Monish’s Watchlist — Clean, Simple & Fast (10/10 Sync Edition)
 // ============================================================================
 
 const CATEGORIES = [
@@ -227,17 +227,44 @@ Hospital Playlist (2020-2021)`
 const STORAGE_KEY = 'monish-watchlist-v1';
 const THEME_KEY = 'monish-watchlist-v1-t';
 const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
+const SYNC_KEY = 'monish-watchlist-sync-v1';
+const GITHUB_API_BASE = 'https://api.github.com';
 
 let state = {
   items: [],
   view: 0,       // 0: To Watch, 1: Already Watched
   tab: 'all',    // Active category id ('all' or specific category)
-  sort: 'o'      // Sort option
+  sort: 'o',     // Sort option
+  updatedAt: ''  // ISO timestamp of last item change
+};
+
+let syncConfig = {
+  token: '',
+  owner: 'monishdewangan',
+  repo: 'watchlist',
+  branch: 'sync',
+  path: 'data.json',
+  lastSha: '',
+  lastSyncedAt: '',
+  dirty: false
+};
+
+let syncRuntime = {
+  status: 'idle', // 'idle' | 'syncing' | 'synced' | 'error'
+  error: '',
+  inFlight: false,
+  queuedPush: false,
+  pushTimer: null,
+  lastCheckAt: 0
 };
 
 let itemCounter = 0;
+let toastTimer = null;
 
-// Helper: Create item object
+// ============================================================================
+// Helpers: Item Factory, UTF-8 Base64, Escaping, Toast
+// ============================================================================
+
 function makeItem(categoryId, rawText, isWatched, rank = 0) {
   const match = rawText.match(/^(.*?)(?:\s*\((.*?)\))?$/);
   const title = match && match[1] ? match[1].trim() : rawText.trim();
@@ -250,78 +277,29 @@ function makeItem(categoryId, rawText, isWatched, rank = 0) {
     d: isWatched ? 1 : 0,
     r: 0,
     o: itemCounter,
-    k: rank || 0
+    k: rank || 0,
+    u: 0
   };
 }
 
-// Seed all default titles
-function seed() {
-  state.items = [];
-  itemCounter = 0;
-  CATEGORIES.forEach(cat => {
-    const data = SEED_DATA[cat.id];
-    if (!data) return;
-    if (data.w) {
-      data.w.split('\n').filter(Boolean).forEach(line => {
-        state.items.push(makeItem(cat.id, line, 1));
-      });
-    }
-    if (data.t) {
-      data.t.split('\n').filter(Boolean).forEach((line, idx) => {
-        state.items.push(makeItem(cat.id, line, 0, idx + 1));
-      });
-    }
-  });
+function toBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
 }
 
-// Save state to localStorage
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {}
+function fromBase64Utf8(b64) {
+  const bin = atob(String(b64 || '').replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
 }
 
-// Load state with migration to update to-watch and preserve watched titles
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const hasMigrated = localStorage.getItem(MIGRATION_KEY);
-
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
-        state = parsed;
-        if (!state.tab) state.tab = 'all';
-        itemCounter = state.items.length + 1000;
-
-        // Auto-migrate: replace to-watch list with the new final ranked list while keeping already-watched
-        if (!hasMigrated) {
-          const watchedItems = state.items.filter(i => i.d === 1);
-          const newToWatchItems = [];
-          CATEGORIES.forEach(cat => {
-            const data = SEED_DATA[cat.id];
-            if (!data || !data.t) return;
-            data.t.split('\n').filter(Boolean).forEach((line, idx) => {
-              newToWatchItems.push(makeItem(cat.id, line, 0, idx + 1));
-            });
-          });
-
-          state.items = [...watchedItems, ...newToWatchItems];
-          save();
-          localStorage.setItem(MIGRATION_KEY, 'true');
-        }
-        return;
-      }
-    }
-  } catch (e) {}
-  seed();
-  save();
-  try {
-    localStorage.setItem(MIGRATION_KEY, 'true');
-  } catch (e) {}
-}
-
-// HTML escape helper
 function esc(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({
     '&': '&amp;',
@@ -342,28 +320,581 @@ function getCategoryName(catId) {
   return cat ? cat.name : 'All';
 }
 
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ============================================================================
+// Persistence: Local Storage + Seed + Migration
+// ============================================================================
+
+function seed() {
+  state.items = [];
+  itemCounter = 0;
+  CATEGORIES.forEach(cat => {
+    const data = SEED_DATA[cat.id];
+    if (!data) return;
+    if (data.w) {
+      data.w.split('\n').filter(Boolean).forEach(line => {
+        state.items.push(makeItem(cat.id, line, 1));
+      });
+    }
+    if (data.t) {
+      data.t.split('\n').filter(Boolean).forEach((line, idx) => {
+        state.items.push(makeItem(cat.id, line, 0, idx + 1));
+      });
+    }
+  });
+}
+
+function save(markDirty = true) {
+  if (markDirty) {
+    state.updatedAt = new Date().toISOString();
+    syncConfig.dirty = true;
+    saveSyncConfig();
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+  if (markDirty && syncConfig.token) {
+    scheduleCloudPush();
+  }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const hasMigrated = localStorage.getItem(MIGRATION_KEY);
+
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
+        state = parsed;
+        if (!state.tab) state.tab = 'all';
+        if (!state.sort) state.sort = 'o';
+        itemCounter = state.items.length + 1000;
+
+        // Auto-migrate: replace to-watch list with the new final ranked list while keeping already-watched
+        if (!hasMigrated) {
+          const watchedItems = state.items.filter(i => i.d === 1);
+          const newToWatchItems = [];
+          CATEGORIES.forEach(cat => {
+            const data = SEED_DATA[cat.id];
+            if (!data || !data.t) return;
+            data.t.split('\n').filter(Boolean).forEach((line, idx) => {
+              newToWatchItems.push(makeItem(cat.id, line, 0, idx + 1));
+            });
+          });
+
+          state.items = [...watchedItems, ...newToWatchItems];
+          save(false);
+          localStorage.setItem(MIGRATION_KEY, 'true');
+        }
+        return;
+      }
+    }
+  } catch (e) {}
+  seed();
+  save(false);
+  try {
+    localStorage.setItem(MIGRATION_KEY, 'true');
+  } catch (e) {}
+}
+
+function loadSyncConfig() {
+  try {
+    const raw = localStorage.getItem(SYNC_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      syncConfig = { ...syncConfig, ...parsed };
+    }
+  } catch (e) {}
+}
+
+function saveSyncConfig() {
+  try {
+    localStorage.setItem(SYNC_KEY, JSON.stringify(syncConfig));
+  } catch (e) {}
+}
+
+// ============================================================================
+// GitHub Cloud Sync Engine (Contents API + Auto-Branch + Conflict Merge)
+// ============================================================================
+
+async function ghFetch(endpoint, options = {}) {
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${syncConfig.token}`
+  };
+  if (options.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`${GITHUB_API_BASE}${endpoint}`, {
+    method: options.method || 'GET',
+    headers,
+    body: options.body,
+    cache: 'no-store',
+    keepalive: Boolean(options.keepalive)
+  });
+
+  let data = null;
+  const text = await res.text();
+  if (text) {
+    try { data = JSON.parse(text); } catch (e) { data = { message: text }; }
+  }
+
+  if (!res.ok) {
+    const err = new Error((data && data.message) || `GitHub API error (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function encodeRepoPath(filePath) {
+  return String(filePath || 'data.json')
+    .split('/')
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join('/');
+}
+
+async function ensureSyncBranch() {
+  const { owner, repo, branch } = syncConfig;
+  const refEndpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`;
+  try {
+    await ghFetch(refEndpoint);
+    return;
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+
+  // Create the dedicated data branch from the repo's default branch
+  const repoInfo = await ghFetch(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+  const defaultBranch = (repoInfo && repoInfo.default_branch) || 'main';
+  const baseRef = await ghFetch(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(defaultBranch)}`);
+  const baseSha = baseRef && baseRef.object && baseRef.object.sha;
+  if (!baseSha) throw new Error(`Could not resolve base branch '${defaultBranch}'.`);
+
+  await ghFetch(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs`, {
+    method: 'POST',
+    body: JSON.stringify({
+      ref: `refs/heads/${branch}`,
+      sha: baseSha
+    })
+  });
+}
+
+async function fetchCloudFile() {
+  const { owner, repo, branch, path } = syncConfig;
+  const encodedPath = encodeRepoPath(path);
+  try {
+    const file = await ghFetch(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`
+    );
+    const decoded = fromBase64Utf8(file.content);
+    const payload = JSON.parse(decoded);
+    if (!payload || !Array.isArray(payload.items)) {
+      throw new Error('Remote data.json is invalid.');
+    }
+    return { exists: true, sha: file.sha, payload };
+  } catch (err) {
+    if (err.status === 404) {
+      return { exists: false, sha: '', payload: null };
+    }
+    throw err;
+  }
+}
+
+function itemMergeKey(item) {
+  return `${item.c || ''}::${String(item.t || '').toLowerCase().trim()}`;
+}
+
+function mergeItemLists(localItems, remoteItems, preferRemote) {
+  const map = new Map();
+
+  remoteItems.forEach(item => {
+    map.set(itemMergeKey(item), { ...item });
+  });
+
+  localItems.forEach(localItem => {
+    const key = itemMergeKey(localItem);
+    const remoteItem = map.get(key);
+    if (!remoteItem) {
+      map.set(key, { ...localItem });
+      return;
+    }
+
+    const localTime = Number(localItem.u) || 0;
+    const remoteTime = Number(remoteItem.u) || 0;
+    if (localTime > remoteTime || (localTime === remoteTime && !preferRemote)) {
+      map.set(key, { ...remoteItem, ...localItem });
+    }
+  });
+
+  return Array.from(map.values());
+}
+
+async function pushPayloadToCloud(sha, useKeepalive = false) {
+  const { owner, repo, branch, path } = syncConfig;
+  const encodedPath = encodeRepoPath(path);
+  const payload = {
+    version: 2,
+    updatedAt: state.updatedAt || new Date().toISOString(),
+    items: state.items
+  };
+  const bodyObj = {
+    message: `Sync watchlist (${payload.items.length} titles)`,
+    content: toBase64Utf8(JSON.stringify(payload, null, 2)),
+    branch
+  };
+  if (sha) bodyObj.sha = sha;
+
+  const jsonBody = JSON.stringify(bodyObj);
+  const allowKeepalive = useKeepalive && jsonBody.length < 60000;
+
+  const res = await ghFetch(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`,
+    {
+      method: 'PUT',
+      body: jsonBody,
+      keepalive: allowKeepalive
+    }
+  );
+  return (res && res.content && res.content.sha) || '';
+}
+
+async function syncWithGitHub(mode = 'auto', { silent = false, keepalive = false } = {}) {
+  if (!syncConfig.token) return false;
+  if (syncRuntime.inFlight) {
+    if (mode === 'push' || mode === 'auto') syncRuntime.queuedPush = true;
+    return false;
+  }
+
+  syncRuntime.inFlight = true;
+  syncRuntime.status = 'syncing';
+  syncRuntime.error = '';
+  updateSyncUI();
+
+  try {
+    await ensureSyncBranch();
+    const remote = await fetchCloudFile();
+    syncRuntime.lastCheckAt = Date.now();
+
+    if (mode === 'pull') {
+      if (!remote.exists) {
+        throw new Error(`No ${syncConfig.path} found on branch '${syncConfig.branch}' yet.`);
+      }
+      state.items = remote.payload.items;
+      state.updatedAt = remote.payload.updatedAt || new Date().toISOString();
+      syncConfig.lastSha = remote.sha;
+      syncConfig.lastSyncedAt = new Date().toISOString();
+      syncConfig.dirty = false;
+      itemCounter = state.items.length + 1000;
+      save(false);
+      saveSyncConfig();
+      render();
+      syncRuntime.status = 'synced';
+      if (!silent) showToast('⬇️ Pulled latest watchlist from GitHub');
+      return true;
+    }
+
+    // Decide whether to pull remote, merge, or push local
+    const hasRemoteChanged = remote.exists &&
+      remote.sha !== syncConfig.lastSha &&
+      remote.payload.updatedAt &&
+      (!syncConfig.lastSyncedAt || remote.payload.updatedAt > syncConfig.lastSyncedAt);
+
+    if (!remote.exists) {
+      // First-time setup: upload current local list to create data.json
+      if (!state.updatedAt) state.updatedAt = new Date().toISOString();
+      const newSha = await pushPayloadToCloud('', keepalive);
+      syncConfig.lastSha = newSha;
+      syncConfig.lastSyncedAt = new Date().toISOString();
+      syncConfig.dirty = false;
+      save(false);
+      saveSyncConfig();
+      syncRuntime.status = 'synced';
+      if (!silent) showToast('☁️ Watchlist saved to GitHub!');
+      return true;
+    }
+
+    if (mode === 'auto' && !syncConfig.dirty) {
+      // No local unsynced edits: safely adopt remote if newer or changed
+      if (remote.sha !== syncConfig.lastSha) {
+        state.items = remote.payload.items;
+        state.updatedAt = remote.payload.updatedAt || state.updatedAt;
+        syncConfig.lastSha = remote.sha;
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        itemCounter = state.items.length + 1000;
+        save(false);
+        saveSyncConfig();
+        render();
+        if (!silent) showToast('☁️ Updated from GitHub');
+      } else {
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        saveSyncConfig();
+      }
+      syncRuntime.status = 'synced';
+      return true;
+    }
+
+    // Local has edits (or explicit push): merge if remote also changed since last sync
+    if (hasRemoteChanged && mode !== 'force-push') {
+      state.items = mergeItemLists(state.items, remote.payload.items, false);
+      state.updatedAt = new Date().toISOString();
+      itemCounter = state.items.length + 1000;
+      save(false);
+      render();
+    }
+
+    try {
+      const newSha = await pushPayloadToCloud(remote.sha, keepalive);
+      syncConfig.lastSha = newSha;
+    } catch (putErr) {
+      if (putErr.status === 409) {
+        // Retry once with freshest SHA + merge
+        const latest = await fetchCloudFile();
+        if (latest.exists) {
+          state.items = mergeItemLists(state.items, latest.payload.items, false);
+          state.updatedAt = new Date().toISOString();
+          save(false);
+          render();
+        }
+        const retrySha = await pushPayloadToCloud(latest.sha || '', keepalive);
+        syncConfig.lastSha = retrySha;
+      } else {
+        throw putErr;
+      }
+    }
+
+    syncConfig.lastSyncedAt = new Date().toISOString();
+    syncConfig.dirty = false;
+    saveSyncConfig();
+    syncRuntime.status = 'synced';
+    if (!silent) showToast('☁️ Synced with GitHub');
+    return true;
+  } catch (err) {
+    syncRuntime.status = 'error';
+    syncRuntime.error = err.message || 'Sync failed';
+    if (!silent) showToast('⚠️ Sync failed: ' + syncRuntime.error);
+    return false;
+  } finally {
+    syncRuntime.inFlight = false;
+    updateSyncUI();
+    if (syncRuntime.queuedPush) {
+      syncRuntime.queuedPush = false;
+      scheduleCloudPush(300);
+    }
+  }
+}
+
+function scheduleCloudPush(delayMs = 800) {
+  if (!syncConfig.token) return;
+  clearTimeout(syncRuntime.pushTimer);
+  syncRuntime.pushTimer = setTimeout(() => {
+    if (navigator.onLine === false) {
+      syncRuntime.status = 'error';
+      syncRuntime.error = 'Offline — changes saved locally and will sync when online.';
+      updateSyncUI();
+      return;
+    }
+    syncWithGitHub('push', { silent: true });
+  }, delayMs);
+}
+
+function updateSyncUI() {
+  const btn = document.getElementById('syncBtn');
+  const label = document.getElementById('syncLabel');
+  const badge = document.getElementById('syncStateBadge');
+  const timeEl = document.getElementById('syncLastTime');
+  const errEl = document.getElementById('syncErrorMsg');
+  const manualRow = document.getElementById('syncManualRow');
+  const footerRow = document.getElementById('syncFooterRow');
+  const historyLink = document.getElementById('syncHistoryLink');
+  const connectBtn = document.getElementById('syncConnectBtn');
+
+  if (!btn || !label) return;
+
+  btn.classList.remove('is-synced', 'is-syncing', 'is-error');
+
+  if (!syncConfig.token) {
+    label.textContent = '☁️ Sync';
+    if (badge) {
+      badge.textContent = 'Not Connected';
+      badge.className = 'sync-badge';
+    }
+    if (timeEl) timeEl.textContent = '';
+    if (errEl) errEl.style.display = 'none';
+    if (manualRow) manualRow.style.display = 'none';
+    if (footerRow) footerRow.style.display = 'none';
+    if (connectBtn) connectBtn.textContent = '☁️ Connect & Sync Now';
+    return;
+  }
+
+  if (manualRow) manualRow.style.display = 'grid';
+  if (footerRow) footerRow.style.display = 'flex';
+  if (connectBtn) connectBtn.textContent = '🔄 Save Settings & Sync';
+  if (historyLink) {
+    historyLink.href = `https://github.com/${encodeURIComponent(syncConfig.owner)}/${encodeURIComponent(syncConfig.repo)}/commits/${encodeURIComponent(syncConfig.branch)}`;
+  }
+
+  if (syncRuntime.status === 'syncing') {
+    btn.classList.add('is-syncing');
+    label.textContent = 'Syncing…';
+    if (badge) {
+      badge.textContent = 'Syncing with GitHub…';
+      badge.className = 'sync-badge';
+    }
+  } else if (syncRuntime.status === 'error') {
+    btn.classList.add('is-error');
+    label.textContent = syncConfig.dirty ? 'Retry Sync' : 'Sync Error';
+    if (badge) {
+      badge.textContent = 'Sync Error';
+      badge.className = 'sync-badge err';
+    }
+  } else {
+    btn.classList.add('is-synced');
+    label.textContent = syncConfig.dirty ? 'Saving…' : 'Synced';
+    if (badge) {
+      badge.textContent = `Connected · ${syncConfig.owner}/${syncConfig.repo} (${syncConfig.branch})`;
+      badge.className = 'sync-badge ok';
+    }
+  }
+
+  if (timeEl) {
+    if (syncConfig.lastSyncedAt) {
+      const dt = new Date(syncConfig.lastSyncedAt);
+      timeEl.textContent = 'Last synced ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } else {
+      timeEl.textContent = '';
+    }
+  }
+
+  if (errEl) {
+    if (syncRuntime.error) {
+      errEl.textContent = syncRuntime.error;
+      errEl.style.display = 'block';
+    } else {
+      errEl.style.display = 'none';
+    }
+  }
+}
+
+// ============================================================================
+// Sync Modal Handlers
+// ============================================================================
+
+function openSync() {
+  document.getElementById('syncTokenInput').value = syncConfig.token || '';
+  document.getElementById('syncOwnerInput').value = syncConfig.owner || 'monishdewangan';
+  document.getElementById('syncRepoInput').value = syncConfig.repo || 'watchlist';
+  document.getElementById('syncBranchInput').value = syncConfig.branch || 'sync';
+  document.getElementById('syncPathInput').value = syncConfig.path || 'data.json';
+  updateSyncUI();
+
+  const dlg = document.getElementById('syncDialog');
+  if (dlg && dlg.showModal) dlg.showModal();
+}
+
+function closeSync() {
+  const dlg = document.getElementById('syncDialog');
+  if (dlg && dlg.close) dlg.close();
+}
+
+function toggleTokenVisibility() {
+  const input = document.getElementById('syncTokenInput');
+  if (input) input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+async function connectAndSync() {
+  const token = document.getElementById('syncTokenInput').value.trim();
+  const owner = document.getElementById('syncOwnerInput').value.trim() || 'monishdewangan';
+  const repo = document.getElementById('syncRepoInput').value.trim() || 'watchlist';
+  const branch = document.getElementById('syncBranchInput').value.trim() || 'sync';
+  const path = document.getElementById('syncPathInput').value.trim() || 'data.json';
+
+  if (!token) {
+    alert('Please paste your GitHub Personal Access Token first.');
+    document.getElementById('syncTokenInput').focus();
+    return;
+  }
+
+  const targetChanged = owner !== syncConfig.owner || repo !== syncConfig.repo || branch !== syncConfig.branch || path !== syncConfig.path;
+  if (targetChanged) {
+    syncConfig.lastSha = '';
+    syncConfig.lastSyncedAt = '';
+  }
+
+  syncConfig.token = token;
+  syncConfig.owner = owner;
+  syncConfig.repo = repo;
+  syncConfig.branch = branch;
+  syncConfig.path = path;
+  saveSyncConfig();
+
+  const ok = await syncWithGitHub('auto', { silent: false });
+  if (ok) closeSync();
+}
+
+async function manualPull() {
+  if (!syncConfig.token) return;
+  if (syncConfig.dirty && !confirm('You have unsynced local changes. Pulling will overwrite them with GitHub’s version. Continue?')) {
+    return;
+  }
+  await syncWithGitHub('pull', { silent: false });
+}
+
+async function manualPush() {
+  if (!syncConfig.token) return;
+  syncConfig.dirty = true;
+  await syncWithGitHub('force-push', { silent: false });
+}
+
+function disconnectSync() {
+  if (!confirm('Disconnect GitHub Sync on this browser? Your local watchlist will remain safe here.')) return;
+  clearTimeout(syncRuntime.pushTimer);
+  syncConfig.token = '';
+  syncConfig.lastSha = '';
+  syncConfig.lastSyncedAt = '';
+  syncConfig.dirty = false;
+  syncRuntime.status = 'idle';
+  syncRuntime.error = '';
+  saveSyncConfig();
+  document.getElementById('syncTokenInput').value = '';
+  updateSyncUI();
+  showToast('Disconnected from GitHub Sync');
+}
+
+// ============================================================================
+// Core App Actions & Rendering
+// ============================================================================
+
 function clearSurprise() {
   const banner = document.getElementById('surpriseBanner');
   if (banner) banner.innerHTML = '';
 }
 
-// Switch between To Watch (0) and Already Watched (1)
 function setView(v) {
   state.view = v;
   clearSurprise();
-  save();
+  save(false);
   render();
 }
 
-// Switch Category Tab
 function setTab(tabId) {
   state.tab = tabId;
   clearSurprise();
-  save();
+  save(false);
   render();
 }
 
-// Theme Toggle
 function initTheme() {
   try {
     const t = localStorage.getItem(THEME_KEY);
@@ -372,7 +903,7 @@ function initTheme() {
 }
 
 function toggleTheme() {
-  const cur = document.documentElement.getAttribute('data-theme') || 
+  const cur = document.documentElement.getAttribute('data-theme') ||
     (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
@@ -381,7 +912,6 @@ function toggleTheme() {
   } catch (e) {}
 }
 
-// Quick Add Title
 function addItem() {
   const input = document.getElementById('addInput');
   const val = input.value.trim();
@@ -390,17 +920,17 @@ function addItem() {
   const targetCategory = state.tab === 'all' ? 'movies' : state.tab;
   const item = makeItem(targetCategory, val, state.view);
   item.o = itemCounter + 10000;
+  item.u = Date.now();
   state.items.push(item);
   input.value = '';
-  save();
+  save(true);
   render();
 }
 
-// Surprise Me Picker
 function surprise() {
   const pool = state.items.filter(i => (state.tab === 'all' || i.c === state.tab) && !i.d);
   const banner = document.getElementById('surpriseBanner');
-  
+
   if (!pool.length) {
     banner.innerHTML = `
       <div class="surprise-box">
@@ -429,24 +959,24 @@ function surprise() {
   `;
 }
 
-// Toggle item Watched status
 function toggleWatched(id) {
   const item = state.items.find(x => x.id === id);
   if (!item) return;
   item.d = item.d ? 0 : 1;
-  if (!item.d) item.r = 0; // reset rating if moved back to To Watch
-  
+  if (!item.d) item.r = 0;
+  item.u = Date.now();
+
   clearSurprise();
-  save();
+  save(true);
   render();
 }
 
-// Interactive Star Ratings with Live Hover
 function setRating(id, rating) {
   const item = state.items.find(x => x.id === id);
   if (!item) return;
   item.r = item.r === rating ? 0 : rating;
-  save();
+  item.u = Date.now();
+  save(true);
   render();
 }
 
@@ -464,17 +994,15 @@ function resetStars(itemId, currentRating) {
   }
 }
 
-// Delete item
 function deleteItem(id) {
   const item = state.items.find(x => x.id === id);
   if (!item) return;
   if (!confirm(`Remove “${item.t}”?`)) return;
   state.items = state.items.filter(x => x.id !== id);
-  save();
+  save(true);
   render();
 }
 
-// Clear Search
 function clearSearch() {
   const input = document.getElementById('searchInput');
   input.value = '';
@@ -482,7 +1010,6 @@ function clearSearch() {
   input.focus();
 }
 
-// Main Render Function
 function render() {
   const items = state.items;
   const watched = items.filter(i => i.d);
@@ -490,11 +1017,9 @@ function render() {
   const avg = rated.length ? (rated.reduce((a, b) => a + b.r, 0) / rated.length).toFixed(1) + ' ★' : '—';
   const pct = items.length ? Math.round((watched.length / items.length) * 100) : 0;
 
-  // Header progress
-  document.getElementById('progressText').textContent = 
+  document.getElementById('progressText').textContent =
     `Finished ${watched.length} of ${items.length} titles (${pct}%) · Avg rating: ${avg}`;
 
-  // 4 Stats
   document.getElementById('statsGrid').innerHTML = [
     [watched.length, 'Watched'],
     [items.length - watched.length, 'To watch'],
@@ -507,7 +1032,6 @@ function render() {
     </div>
   `).join('');
 
-  // Category Tabs (with "🌟 All" tab)
   const allTotal = items.length;
   const allWatched = watched.length;
   const allPct = allTotal ? (allWatched / allTotal) * 100 : 0;
@@ -546,42 +1070,37 @@ function render() {
 
   document.getElementById('categoriesBar').innerHTML = catsHtml;
 
-  // Segment Buttons
   document.getElementById('viewToWatch').className = state.view === 0 ? 'active' : '';
   document.getElementById('viewWatched').className = state.view === 1 ? 'active' : '';
 
-  // Quick Add Placeholder
   const currentCatName = state.tab === 'all' ? 'Watchlist' : getCategoryName(state.tab);
-  document.getElementById('addInput').placeholder = 
+  document.getElementById('addInput').placeholder =
     `Add to ${state.view ? 'Already Watched' : 'To Watch'} · ${currentCatName}…`;
 
-  // Search & Sort Filter
   const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
   document.getElementById('clearSearchBtn').style.display = q ? 'block' : 'none';
 
-  const sortVal = document.getElementById('sortSelect').value;
-  state.sort = sortVal;
+  const sortSelect = document.getElementById('sortSelect');
+  const sortVal = sortSelect.value;
+  if (sortVal !== state.sort) {
+    state.sort = sortVal;
+    save(false);
+  }
 
   let list = items.filter(i => (state.tab === 'all' || i.c === state.tab) && i.d === state.view);
   if (q) {
     list = list.filter(i => i.t.toLowerCase().includes(q) || (i.y && i.y.toLowerCase().includes(q)));
   }
 
-  // Sorting
   list.sort((a, b) => {
     if (sortVal === 'y-desc') return (parseInt(b.y) || 0) - (parseInt(a.y) || 0);
     if (sortVal === 'y-asc') return (parseInt(a.y) || 0) - (parseInt(b.y) || 0);
     if (sortVal === 't-asc') return a.t.localeCompare(b.t);
     if (sortVal === 't-desc') return b.t.localeCompare(a.t);
     if (sortVal === 'r-desc') return (b.r || 0) - (a.r || 0);
-    // Curated order: priority rank first (k), then insertion order (o)
-    if (a.k && b.k) return a.k - b.k;
-    if (a.k) return -1;
-    if (b.k) return 1;
-    return a.o - b.o;
+    return sortByCuratedOrder(a, b);
   });
 
-  // Render Cards Grid
   const listEl = document.getElementById('itemsList');
   if (!list.length) {
     listEl.innerHTML = `<div class="empty-msg">Nothing here yet.</div>`;
@@ -594,14 +1113,13 @@ function render() {
     const catName = getCategoryName(item.c);
     const trailerQuery = encodeURIComponent(item.t + ' ' + (item.y ? item.y.substring(0, 4) : '') + ' trailer');
 
-    // Interactive Stars HTML with hover effects (if in Watched view)
     let starsHtml = '';
     if (item.d) {
       starsHtml = `<div class="stars" onmouseleave="resetStars('${item.id}', ${item.r})" title="${item.r ? item.r + ' / 5 stars' : 'Click to rate'}">`;
       for (let s = 1; s <= 5; s++) {
-        starsHtml += `<span class="star ${s <= item.r ? 'active' : ''}" 
-          id="star_${item.id}_${s}" 
-          onmouseenter="hoverStars('${item.id}', ${s})" 
+        starsHtml += `<span class="star ${s <= item.r ? 'active' : ''}"
+          id="star_${item.id}_${s}"
+          onmouseenter="hoverStars('${item.id}', ${s})"
           onclick="setRating('${item.id}', ${s})">★</span>`;
       }
       starsHtml += '</div>';
@@ -635,7 +1153,10 @@ function render() {
   }).join('');
 }
 
+// ============================================================================
 // Backup Modal Handlers
+// ============================================================================
+
 function openBackup() {
   const dlg = document.getElementById('backupDialog');
   if (dlg && dlg.showModal) dlg.showModal();
@@ -646,14 +1167,107 @@ function closeBackup() {
   if (dlg && dlg.close) dlg.close();
 }
 
-function exportData() {
-  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+function sortByCuratedOrder(a, b) {
+  if (a.k && b.k) return a.k - b.k;
+  if (a.k) return -1;
+  if (b.k) return 1;
+  return (a.o || 0) - (b.o || 0);
+}
+
+function triggerFileDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.setAttribute('href', dataStr);
-  a.setAttribute('download', `monish_watchlist_${new Date().toISOString().split('T')[0]}.json`);
+  a.href = url;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadReadableList() {
+  const items = state.items;
+  const watched = items.filter(i => i.d);
+  const toWatch = items.filter(i => !i.d);
+  const rated = watched.filter(i => i.r > 0);
+  const avg = rated.length ? (rated.reduce((a, b) => a + b.r, 0) / rated.length).toFixed(1) + ' ★' : '—';
+  const pct = items.length ? Math.round((watched.length / items.length) * 100) : 0;
+  const today = new Date().toISOString().split('T')[0];
+
+  const lines = [
+    '============================================================',
+    "MONISH'S WATCHLIST",
+    `Exported: ${today}`,
+    `Summary: ${watched.length} Watched | ${toWatch.length} To Watch | ${items.length} Total (${pct}% Completed)`,
+    `Average Rating: ${avg}`,
+    '============================================================',
+    ''
+  ];
+
+  const appendSection = (sectionTitle, subset, isWatchedSection) => {
+    lines.push(`${sectionTitle} (${subset.length})`);
+    lines.push('------------------------------------------------------------');
+    if (!subset.length) {
+      lines.push('  (None yet)');
+      lines.push('');
+      return;
+    }
+
+    CATEGORIES.forEach(cat => {
+      const catItems = subset.filter(i => i.c === cat.id).sort(sortByCuratedOrder);
+      if (!catItems.length) return;
+      lines.push('');
+      lines.push(`* ${cat.name} (${catItems.length})`);
+      catItems.forEach((item, idx) => {
+        const yearPart = item.y ? ` (${item.y})` : '';
+        const extra = isWatchedSection
+          ? (item.r > 0 ? ` — ${'★'.repeat(item.r)} (${item.r}/5)` : '')
+          : (item.k ? ` [Priority #${item.k}]` : '');
+        lines.push(`  ${idx + 1}. ${item.t}${yearPart}${extra}`);
+      });
+    });
+    lines.push('');
+  };
+
+  appendSection('[1] ALREADY WATCHED', watched, true);
+  appendSection('[2] TO WATCH', toWatch, false);
+
+  triggerFileDownload(`monish_watchlist_${today}.txt`, lines.join('\r\n'), 'text/plain;charset=utf-8');
+  showToast('⬇️ Downloaded complete watchlist (.txt)');
+}
+
+function exportCSV() {
+  const today = new Date().toISOString().split('T')[0];
+  const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['Category', 'Status', 'Title', 'Year', 'Rating', 'PriorityRank']];
+
+  const sorted = [...state.items].sort((a, b) => {
+    if (a.d !== b.d) return b.d - a.d;
+    if (a.c !== b.c) return a.c.localeCompare(b.c);
+    return sortByCuratedOrder(a, b);
+  });
+
+  sorted.forEach(item => {
+    rows.push([
+      getCategoryName(item.c),
+      item.d ? 'Already Watched' : 'To Watch',
+      item.t,
+      item.y || '',
+      item.r > 0 ? item.r : '',
+      item.k || ''
+    ]);
+  });
+
+  const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+  triggerFileDownload(`monish_watchlist_${today}.csv`, csvContent, 'text/csv;charset=utf-8');
+  showToast('📊 Downloaded spreadsheet (.csv)');
+}
+
+function exportData() {
+  const today = new Date().toISOString().split('T')[0];
+  triggerFileDownload(`monish_watchlist_${today}.json`, JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+  showToast('📥 Exported JSON backup');
 }
 
 function importData(event) {
@@ -665,11 +1279,12 @@ function importData(event) {
     try {
       const data = JSON.parse(e.target.result);
       if (data && Array.isArray(data.items) && data.items.length) {
-        state = data;
-        save();
+        state.items = data.items;
+        itemCounter = state.items.length + 1000;
+        save(true);
         render();
         closeBackup();
-        alert(`Successfully imported ${data.items.length} titles!`);
+        showToast(`Imported ${data.items.length} titles!`);
       } else {
         alert('Invalid backup file.');
       }
@@ -684,13 +1299,61 @@ function importData(event) {
 function resetToDefaults() {
   if (confirm('Reset your watchlist back to the default titles? All current ratings and changes will be reset.')) {
     seed();
-    save();
+    save(true);
     render();
     closeBackup();
+    showToast('Reset to defaults');
   }
 }
 
-// Startup
+// ============================================================================
+// Startup & Lifecycle Sync Hooks
+// ============================================================================
+
+function bindLifecycleEvents() {
+  // Close native dialogs on backdrop click
+  ['syncDialog', 'backupDialog'].forEach(id => {
+    const dlg = document.getElementById(id);
+    if (dlg) {
+      dlg.addEventListener('click', e => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+  });
+
+  // Sync queued changes when internet returns
+  window.addEventListener('online', () => {
+    if (syncConfig.token && syncConfig.dirty) {
+      syncWithGitHub('push', { silent: true });
+    }
+  });
+
+  // Flush pending push when leaving tab, or pull updates when returning
+  document.addEventListener('visibilitychange', () => {
+    if (!syncConfig.token) return;
+    if (document.visibilityState === 'hidden') {
+      if (syncRuntime.pushTimer) {
+        clearTimeout(syncRuntime.pushTimer);
+        syncRuntime.pushTimer = null;
+        syncWithGitHub('push', { silent: true, keepalive: true });
+      }
+    } else if (document.visibilityState === 'visible') {
+      const elapsed = Date.now() - syncRuntime.lastCheckAt;
+      if (elapsed > 15000 && !syncConfig.dirty) {
+        syncWithGitHub('auto', { silent: true });
+      }
+    }
+  });
+}
+
 initTheme();
+loadSyncConfig();
 load();
+document.getElementById('sortSelect').value = state.sort || 'o';
 render();
+updateSyncUI();
+bindLifecycleEvents();
+
+if (syncConfig.token) {
+  syncWithGitHub('auto', { silent: true });
+}

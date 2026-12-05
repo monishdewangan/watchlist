@@ -16,6 +16,11 @@
       </div>
       <div class="header-actions">
         <button class="btn btn-primary" onclick="surprise()">🎲 Surprise me</button>
+        <button class="btn" id="downloadBtn" onclick="downloadReadableList()" title="Download complete Watched & To-Watch list (.txt)">⬇️ Download</button>
+        <button class="btn sync-btn" id="syncBtn" onclick="openSync()" title="GitHub Cloud Sync across devices">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncLabel">☁️ Sync</span>
+        </button>
         <button class="btn" onclick="openBackup()" title="Backup or restore watchlist">💾 Backup</button>
         <button class="btn btn-icon" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme">◐</button>
       </div>
@@ -62,26 +67,107 @@
     <main class="grid" id="itemsList"></main>
   </div>
 
+  <!-- GitHub Cloud Sync Modal -->
+  <dialog id="syncDialog" class="dialog">
+    <div class="dialog-content">
+      <div class="dialog-header">
+        <h3>☁️ Cross-Device Cloud Sync</h3>
+        <button class="dialog-close" onclick="closeSync()" aria-label="Close">✕</button>
+      </div>
+      <p class="dialog-desc" id="syncStatusDesc">
+        Sync your watchlist across all devices via a <code>data.json</code> file in your GitHub repository.
+      </p>
+
+      <div class="sync-status-card" id="syncStatusCard">
+        <div class="sync-status-row">
+          <span class="sync-badge" id="syncStateBadge">Not Connected</span>
+          <span class="sync-time" id="syncLastTime"></span>
+        </div>
+        <div class="sync-error-msg" id="syncErrorMsg" style="display:none;"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="syncTokenInput">GitHub Personal Access Token</label>
+        <div class="token-input-wrap">
+          <input type="password" id="syncTokenInput" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+          <button type="button" class="token-toggle-btn" onclick="toggleTokenVisibility()" aria-label="Show or hide token">👁</button>
+        </div>
+        <span class="field-hint">Stored only in this browser. Never committed or shared.</span>
+      </div>
+
+      <details class="sync-details">
+        <summary>Repository Settings (Pre-filled)</summary>
+        <div class="sync-repo-grid">
+          <div class="form-group">
+            <label for="syncOwnerInput">Owner</label>
+            <input type="text" id="syncOwnerInput" value="monishdewangan">
+          </div>
+          <div class="form-group">
+            <label for="syncRepoInput">Repository</label>
+            <input type="text" id="syncRepoInput" value="watchlist">
+          </div>
+          <div class="form-group">
+            <label for="syncBranchInput">Data Branch</label>
+            <input type="text" id="syncBranchInput" value="sync">
+          </div>
+          <div class="form-group">
+            <label for="syncPathInput">File Path</label>
+            <input type="text" id="syncPathInput" value="data.json">
+          </div>
+        </div>
+      </details>
+
+      <details class="sync-details">
+        <summary>How to get your token (30 seconds)</summary>
+        <ol class="sync-steps">
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained Tokens</a>.</li>
+          <li>Name it <b>Watchlist Sync</b> and set Expiration (e.g. 1 year).</li>
+          <li>Under <b>Repository access</b>, select <b>Only select repositories</b> → <b>watchlist</b>.</li>
+          <li>Under <b>Permissions → Repository permissions</b>, set <b>Contents</b> to <b>Read and write</b>.</li>
+          <li>Click <b>Generate token</b>, copy it, and paste it above.</li>
+        </ol>
+      </details>
+
+      <div class="dialog-actions">
+        <button class="btn btn-primary" id="syncConnectBtn" onclick="connectAndSync()">☁️ Connect &amp; Sync Now</button>
+        <div class="sync-manual-row" id="syncManualRow" style="display:none;">
+          <button class="btn" onclick="manualPull()" title="Download latest from GitHub">⬇️ Pull Latest</button>
+          <button class="btn" onclick="manualPush()" title="Upload current list to GitHub">⬆️ Push Now</button>
+        </div>
+      </div>
+
+      <div class="dialog-footer-row" id="syncFooterRow" style="display:none;">
+        <a class="footer-link" id="syncHistoryLink" href="#" target="_blank" rel="noopener">📜 View History on GitHub</a>
+        <button class="btn btn-danger" onclick="disconnectSync()">Disconnect</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Lightweight Backup Modal -->
   <dialog id="backupDialog" class="dialog">
     <div class="dialog-content">
       <div class="dialog-header">
-        <h3>💾 Backup & Restore</h3>
-        <button class="dialog-close" onclick="closeBackup()">✕</button>
+        <h3>💾 Backup &amp; Restore</h3>
+        <button class="dialog-close" onclick="closeBackup()" aria-label="Close">✕</button>
       </div>
-      <p class="dialog-desc">Save your progress or restore from a JSON backup file.</p>
-      
+      <p class="dialog-desc">Save a local JSON file or restore your watchlist anytime.</p>
+
       <div class="dialog-actions">
-        <button class="btn btn-primary" onclick="exportData()">📥 Export JSON Backup</button>
+        <button class="btn btn-primary" onclick="downloadReadableList()">📄 Download Readable List (.txt)</button>
+        <button class="btn" onclick="exportCSV()">📊 Download Spreadsheet (.csv)</button>
+        <button class="btn" onclick="exportData()">📥 Export Full Backup (.json)</button>
         <button class="btn" onclick="document.getElementById('fileInput').click()">📤 Import JSON Backup</button>
         <input type="file" id="fileInput" accept=".json" style="display:none;" onchange="importData(event)">
       </div>
 
       <div class="dialog-danger">
-        <button class="btn btn-danger" onclick="resetToDefaults()">Reset to Defaults (189 Titles)</button>
+        <button class="btn btn-danger" onclick="resetToDefaults()">Reset to Defaults</button>
       </div>
     </div>
   </dialog>
+
+  <!-- Lightweight Toast -->
+  <div id="toast" class="toast" aria-live="polite"></div>
 
   <script src="script.js"></script>
 </body>
