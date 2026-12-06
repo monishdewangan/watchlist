@@ -230,12 +230,38 @@ const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
 const SYNC_KEY = 'monish-watchlist-sync-v1';
 const GITHUB_API_BASE = 'https://api.github.com';
 
+// Firebase Web App config for multi-user Google & Email/Password accounts:
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBy4MNrW0Witi_wfeI5SDFfu6nVj_Do6rk",
+  authDomain: "watchlist-2005.firebaseapp.com",
+  projectId: "watchlist-2005",
+  storageBucket: "watchlist-2005.firebasestorage.app",
+  messagingSenderId: "975402615395",
+  appId: "1:975402615395:web:49ed3b5de52c0788bc6e56",
+  measurementId: "G-WMLFXLKQJ6"
+};
+
 let state = {
   items: [],
   view: 0,       // 0: To Watch, 1: Already Watched
   tab: 'all',    // Active category id ('all' or specific category)
   sort: 'o',     // Sort option
-  updatedAt: ''  // ISO timestamp of last item change
+  updatedAt: '', // ISO timestamp of last item change
+  ownerName: ''  // Custom display name for signed-in user
+};
+
+let fbAuth = null;
+let fbDb = null;
+let currentUser = null;
+let authMode = 'login'; // 'login' | 'signup'
+
+let cloudSync = {
+  status: 'idle', // 'idle' | 'syncing' | 'synced' | 'error'
+  lastSyncedAt: '',
+  error: '',
+  saveTimer: null,
+  pendingSave: false,
+  unsubscribeSnapshot: null
 };
 
 let syncConfig = {
@@ -333,6 +359,41 @@ function showToast(msg) {
 // Persistence: Local Storage + Seed + Migration
 // ============================================================================
 
+function getOwnerDisplayName() {
+  if (currentUser) {
+    if (state.ownerName && state.ownerName.trim()) return state.ownerName.trim();
+    if (currentUser.displayName && currentUser.displayName.trim()) return currentUser.displayName.trim();
+    if (currentUser.email) return currentUser.email.split('@')[0];
+    return 'My';
+  }
+  return 'Monish';
+}
+
+function updateAppBranding() {
+  const name = getOwnerDisplayName();
+  const heading = document.getElementById('appHeading');
+  if (heading) {
+    heading.innerHTML = `${esc(name)}’s <span>Watchlist</span>`;
+  }
+  document.title = `${name}’s Watchlist`;
+}
+
+function activeStorageKey() {
+  return currentUser ? `monish-watchlist-cloud-${currentUser.uid}` : STORAGE_KEY;
+}
+
+function seedStarterToWatch() {
+  state.items = [];
+  itemCounter = 0;
+  CATEGORIES.forEach(cat => {
+    const data = SEED_DATA[cat.id];
+    if (!data || !data.t) return;
+    data.t.split('\n').filter(Boolean).forEach((line, idx) => {
+      state.items.push(makeItem(cat.id, line, 0, idx + 1));
+    });
+  });
+}
+
 function seed() {
   state.items = [];
   itemCounter = 0;
@@ -355,32 +416,39 @@ function seed() {
 function save(markDirty = true) {
   if (markDirty) {
     state.updatedAt = new Date().toISOString();
-    syncConfig.dirty = true;
-    saveSyncConfig();
+    if (!currentUser) {
+      syncConfig.dirty = true;
+      saveSyncConfig();
+    }
   }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(activeStorageKey(), JSON.stringify(state));
   } catch (e) {}
-  if (markDirty && syncConfig.token) {
-    scheduleCloudPush();
+
+  if (markDirty) {
+    if (currentUser && fbDb) {
+      scheduleFirestoreSave();
+    } else if (syncConfig.token) {
+      scheduleCloudPush();
+    }
   }
 }
 
-function load() {
+function load(storageKey = STORAGE_KEY, allowSeed = true) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     const hasMigrated = localStorage.getItem(MIGRATION_KEY);
 
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
+      if (parsed && Array.isArray(parsed.items)) {
         state = parsed;
         if (!state.tab) state.tab = 'all';
         if (!state.sort) state.sort = 'o';
         itemCounter = state.items.length + 1000;
 
-        // Auto-migrate: replace to-watch list with the new final ranked list while keeping already-watched
-        if (!hasMigrated) {
+        // Auto-migrate guest storage: replace to-watch list with new ranked list while keeping watched
+        if (storageKey === STORAGE_KEY && !hasMigrated) {
           const watchedItems = state.items.filter(i => i.d === 1);
           const newToWatchItems = [];
           CATEGORIES.forEach(cat => {
@@ -395,15 +463,18 @@ function load() {
           save(false);
           localStorage.setItem(MIGRATION_KEY, 'true');
         }
-        return;
+        return true;
       }
     }
   } catch (e) {}
+
+  if (!allowSeed) return false;
   seed();
   save(false);
   try {
     localStorage.setItem(MIGRATION_KEY, 'true');
   } catch (e) {}
+  return true;
 }
 
 function loadSyncConfig() {
@@ -1194,10 +1265,12 @@ function downloadReadableList() {
   const avg = rated.length ? (rated.reduce((a, b) => a + b.r, 0) / rated.length).toFixed(1) + ' ★' : '—';
   const pct = items.length ? Math.round((watched.length / items.length) * 100) : 0;
   const today = new Date().toISOString().split('T')[0];
+  const ownerName = getOwnerDisplayName();
+  const safeSlug = ownerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'my';
 
   const lines = [
     '============================================================',
-    "MONISH'S WATCHLIST",
+    `${ownerName.toUpperCase()}'S WATCHLIST`,
     `Exported: ${today}`,
     `Summary: ${watched.length} Watched | ${toWatch.length} To Watch | ${items.length} Total (${pct}% Completed)`,
     `Average Rating: ${avg}`,
@@ -1233,12 +1306,14 @@ function downloadReadableList() {
   appendSection('[1] ALREADY WATCHED', watched, true);
   appendSection('[2] TO WATCH', toWatch, false);
 
-  triggerFileDownload(`monish_watchlist_${today}.txt`, lines.join('\r\n'), 'text/plain;charset=utf-8');
+  triggerFileDownload(`${safeSlug}_watchlist_${today}.txt`, lines.join('\r\n'), 'text/plain;charset=utf-8');
   showToast('⬇️ Downloaded complete watchlist (.txt)');
 }
 
 function exportCSV() {
   const today = new Date().toISOString().split('T')[0];
+  const ownerName = getOwnerDisplayName();
+  const safeSlug = ownerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'my';
   const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Category', 'Status', 'Title', 'Year', 'Rating', 'PriorityRank']];
 
@@ -1260,13 +1335,15 @@ function exportCSV() {
   });
 
   const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
-  triggerFileDownload(`monish_watchlist_${today}.csv`, csvContent, 'text/csv;charset=utf-8');
+  triggerFileDownload(`${safeSlug}_watchlist_${today}.csv`, csvContent, 'text/csv;charset=utf-8');
   showToast('📊 Downloaded spreadsheet (.csv)');
 }
 
 function exportData() {
   const today = new Date().toISOString().split('T')[0];
-  triggerFileDownload(`monish_watchlist_${today}.json`, JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+  const ownerName = getOwnerDisplayName();
+  const safeSlug = ownerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'my';
+  triggerFileDownload(`${safeSlug}_watchlist_${today}.json`, JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
   showToast('📥 Exported JSON backup');
 }
 
@@ -1278,7 +1355,7 @@ function importData(event) {
   reader.onload = e => {
     try {
       const data = JSON.parse(e.target.result);
-      if (data && Array.isArray(data.items) && data.items.length) {
+      if (data && Array.isArray(data.items)) {
         state.items = data.items;
         itemCounter = state.items.length + 1000;
         save(true);
@@ -1307,12 +1384,415 @@ function resetToDefaults() {
 }
 
 // ============================================================================
+// Firebase Authentication & Per-User Firestore Cloud Sync
+// ============================================================================
+
+function isFirebaseConfigured() {
+  return Boolean(typeof firebase !== 'undefined' && FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+}
+
+function initFirebase() {
+  if (!isFirebaseConfigured()) {
+    updateAuthUI();
+    return false;
+  }
+
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    if (fbDb.enablePersistence) {
+      fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+    }
+    fbAuth.onAuthStateChanged(handleAuthStateChanged);
+    return true;
+  } catch (err) {
+    console.error('Firebase init failed:', err);
+    updateAuthUI();
+    return false;
+  }
+}
+
+function handleAuthStateChanged(user) {
+  if (cloudSync.unsubscribeSnapshot) {
+    cloudSync.unsubscribeSnapshot();
+    cloudSync.unsubscribeSnapshot = null;
+  }
+  clearTimeout(cloudSync.saveTimer);
+  cloudSync.pendingSave = false;
+
+  if (!user) {
+    currentUser = null;
+    cloudSync.status = 'idle';
+    cloudSync.error = '';
+    load(STORAGE_KEY, true);
+    document.getElementById('sortSelect').value = state.sort || 'o';
+    updateAppBranding();
+    render();
+    updateAuthUI();
+    return;
+  }
+
+  currentUser = user;
+  closeAuthDialog();
+
+  // Immediately render per-user cached data if available while Firestore connects
+  const cachedLoaded = load(activeStorageKey(), false);
+  if (cachedLoaded) {
+    document.getElementById('sortSelect').value = state.sort || 'o';
+    updateAppBranding();
+    render();
+  }
+
+  cloudSync.status = 'syncing';
+  updateAuthUI();
+
+  const docRef = fbDb.collection('watchlists').doc(user.uid);
+  cloudSync.unsubscribeSnapshot = docRef.onSnapshot(
+    doc => {
+      if (doc.exists) {
+        closeOnboardingDialog();
+        const data = doc.data() || {};
+
+        if (doc.metadata && doc.metadata.hasPendingWrites) {
+          cloudSync.status = 'syncing';
+          updateAuthUI();
+          return;
+        }
+
+        if (Array.isArray(data.items) && !cloudSync.pendingSave) {
+          const remoteTime = data.updatedAt || '';
+          const localTime = state.updatedAt || '';
+          if (!cachedLoaded || !localTime || (remoteTime && remoteTime >= localTime)) {
+            state.items = data.items;
+            state.updatedAt = remoteTime || new Date().toISOString();
+            if (data.ownerName) state.ownerName = data.ownerName;
+            itemCounter = state.items.length + 1000;
+            save(false);
+            updateAppBranding();
+            render();
+          }
+        }
+
+        cloudSync.status = 'synced';
+        cloudSync.lastSyncedAt = new Date().toISOString();
+        cloudSync.error = '';
+        updateAuthUI();
+      } else {
+        cloudSync.status = 'synced';
+        updateAuthUI();
+        openOnboardingDialog();
+      }
+    },
+    err => {
+      cloudSync.status = 'error';
+      cloudSync.error = err.message || 'Cloud sync failed';
+      updateAuthUI();
+      showToast('⚠️ Cloud sync error: ' + cloudSync.error);
+    }
+  );
+}
+
+function scheduleFirestoreSave(delayMs = 450) {
+  if (!currentUser || !fbDb) return;
+  cloudSync.pendingSave = true;
+  cloudSync.status = 'syncing';
+  updateAuthUI();
+
+  clearTimeout(cloudSync.saveTimer);
+  cloudSync.saveTimer = setTimeout(() => {
+    flushFirestoreSave();
+  }, delayMs);
+}
+
+async function flushFirestoreSave() {
+  if (!currentUser || !fbDb) return;
+  clearTimeout(cloudSync.saveTimer);
+  cloudSync.saveTimer = null;
+
+  try {
+    await fbDb.collection('watchlists').doc(currentUser.uid).set({
+      ownerName: getOwnerDisplayName(),
+      updatedAt: state.updatedAt || new Date().toISOString(),
+      items: state.items
+    });
+    cloudSync.pendingSave = false;
+    cloudSync.status = 'synced';
+    cloudSync.lastSyncedAt = new Date().toISOString();
+    cloudSync.error = '';
+  } catch (err) {
+    cloudSync.pendingSave = false;
+    cloudSync.status = 'error';
+    cloudSync.error = err.message || 'Could not save to cloud';
+    showToast('⚠️ Failed to save: ' + cloudSync.error);
+  }
+  updateAuthUI();
+}
+
+function updateAuthUI() {
+  const authBtn = document.getElementById('authBtn');
+  const authLabel = document.getElementById('authLabel');
+  const syncBtn = document.getElementById('syncBtn');
+  const badge = document.getElementById('cloudStatusBadge');
+  const lastTime = document.getElementById('cloudLastTime');
+  const avatar = document.getElementById('accountAvatar');
+  const nameText = document.getElementById('accountNameText');
+  const emailText = document.getElementById('accountEmailText');
+  const nameInput = document.getElementById('profileDisplayNameInput');
+
+  if (!authBtn || !authLabel) return;
+
+  authBtn.classList.remove('is-synced', 'is-syncing', 'is-error');
+
+  if (!currentUser) {
+    authLabel.textContent = '👤 Sign In';
+    if (syncBtn) syncBtn.style.display = 'inline-flex';
+    return;
+  }
+
+  // Hide manual GitHub Sync pill when signed into per-user cloud account
+  if (syncBtn) syncBtn.style.display = 'none';
+
+  const displayName = getOwnerDisplayName();
+  const shortName = displayName.split(/\s+/)[0];
+  authLabel.textContent = shortName;
+
+  if (cloudSync.status === 'syncing') {
+    authBtn.classList.add('is-syncing');
+    if (badge) {
+      badge.textContent = '⏳ Saving to Cloud…';
+      badge.className = 'sync-badge';
+    }
+  } else if (cloudSync.status === 'error') {
+    authBtn.classList.add('is-error');
+    if (badge) {
+      badge.textContent = '⚠️ ' + (cloudSync.error || 'Sync Error');
+      badge.className = 'sync-badge err';
+    }
+  } else {
+    authBtn.classList.add('is-synced');
+    if (badge) {
+      badge.textContent = '☁️ Synced in Real Time';
+      badge.className = 'sync-badge ok';
+    }
+  }
+
+  if (lastTime) {
+    lastTime.textContent = cloudSync.lastSyncedAt
+      ? 'Updated ' + new Date(cloudSync.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : '';
+  }
+  if (avatar) avatar.textContent = displayName.charAt(0).toUpperCase();
+  if (nameText) nameText.textContent = displayName;
+  if (emailText) emailText.textContent = currentUser.email || '';
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = displayName;
+}
+
+// ============================================================================
+// Auth, Account & Onboarding Modals
+// ============================================================================
+
+function openAuthOrAccount() {
+  if (currentUser) {
+    updateAuthUI();
+    const dlg = document.getElementById('accountDialog');
+    if (dlg && dlg.showModal) dlg.showModal();
+    return;
+  }
+  clearAuthError();
+  const dlg = document.getElementById('authDialog');
+  if (dlg && dlg.showModal) dlg.showModal();
+}
+
+function closeAuthDialog() {
+  const dlg = document.getElementById('authDialog');
+  if (dlg && dlg.close) dlg.close();
+}
+
+function closeAccountDialog() {
+  const dlg = document.getElementById('accountDialog');
+  if (dlg && dlg.close) dlg.close();
+}
+
+function openOnboardingDialog() {
+  const keepBtn = document.getElementById('onboardKeepLocalBtn');
+  if (keepBtn) {
+    let hasLocal = false;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
+          const wCount = parsed.items.filter(i => i.d).length;
+          const tCount = parsed.items.length - wCount;
+          keepBtn.textContent = `✨ Keep My Current List (${wCount} Watched, ${tCount} To Watch)`;
+          hasLocal = true;
+        }
+      }
+    } catch (e) {}
+    keepBtn.style.display = hasLocal ? 'inline-flex' : 'none';
+  }
+
+  const dlg = document.getElementById('onboardingDialog');
+  if (dlg && dlg.showModal && !dlg.open) dlg.showModal();
+}
+
+function closeOnboardingDialog() {
+  const dlg = document.getElementById('onboardingDialog');
+  if (dlg && dlg.close && dlg.open) dlg.close();
+}
+
+async function finishOnboarding(choice) {
+  if (!currentUser || !fbDb) return;
+
+  if (choice === 'local') {
+    load(STORAGE_KEY, true);
+  } else if (choice === 'starter') {
+    seedStarterToWatch();
+  } else {
+    state.items = [];
+  }
+
+  state.ownerName = getOwnerDisplayName();
+  state.updatedAt = new Date().toISOString();
+  save(false);
+  updateAppBranding();
+  render();
+  closeOnboardingDialog();
+
+  await flushFirestoreSave();
+  showToast('🎉 Your personal watchlist is ready!');
+}
+
+function switchAuthMode(mode) {
+  authMode = mode;
+  clearAuthError();
+  const isSignup = mode === 'signup';
+  document.getElementById('authTabLogin').className = `auth-tab ${!isSignup ? 'active' : ''}`;
+  document.getElementById('authTabSignup').className = `auth-tab ${isSignup ? 'active' : ''}`;
+  document.getElementById('authNameGroup').style.display = isSignup ? 'flex' : 'none';
+  document.getElementById('forgotRow').style.display = isSignup ? 'none' : 'flex';
+  document.getElementById('authSubmitBtn').textContent = isSignup ? 'Create Account' : 'Sign In';
+  document.getElementById('authModalTitle').textContent = isSignup ? '✨ Create Your Watchlist Account' : '👤 Sign In to Your Watchlist';
+}
+
+function toggleAuthPassword() {
+  const input = document.getElementById('authPasswordInput');
+  if (input) input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authErrorMsg');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function clearAuthError() {
+  const el = document.getElementById('authErrorMsg');
+  if (el) el.style.display = 'none';
+}
+
+function requireFirebaseConfigured() {
+  if (isFirebaseConfigured() && fbAuth) return true;
+  showAuthError('Login is almost ready! Paste your Firebase project config into FIREBASE_CONFIG in script.js.');
+  return false;
+}
+
+async function signInWithGoogle() {
+  clearAuthError();
+  if (!requireFirebaseConfigured()) return;
+  const provider = new firebase.auth.GoogleAuthProvider();
+  try {
+    await fbAuth.signInWithPopup(provider);
+    showToast('Signed in with Google!');
+  } catch (err) {
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
+      await fbAuth.signInWithRedirect(provider);
+    } else if (err.code !== 'auth/popup-closed-by-user') {
+      showAuthError(err.message || 'Google sign-in failed.');
+    }
+  }
+}
+
+async function submitEmailAuth(event) {
+  event.preventDefault();
+  clearAuthError();
+  if (!requireFirebaseConfigured()) return;
+
+  const email = document.getElementById('authEmailInput').value.trim();
+  const password = document.getElementById('authPasswordInput').value;
+  const name = document.getElementById('authNameInput').value.trim();
+
+  try {
+    if (authMode === 'signup') {
+      const cred = await fbAuth.createUserWithEmailAndPassword(email, password);
+      if (name && cred.user && cred.user.updateProfile) {
+        await cred.user.updateProfile({ displayName: name });
+      }
+      state.ownerName = name || email.split('@')[0];
+      showToast('Account created!');
+    } else {
+      await fbAuth.signInWithEmailAndPassword(email, password);
+      showToast('Welcome back!');
+    }
+  } catch (err) {
+    showAuthError(err.message || 'Authentication failed.');
+  }
+}
+
+async function resetUserPassword() {
+  clearAuthError();
+  if (!requireFirebaseConfigured()) return;
+  const email = document.getElementById('authEmailInput').value.trim();
+  if (!email) {
+    showAuthError('Enter your email address above first, then click Forgot password.');
+    document.getElementById('authEmailInput').focus();
+    return;
+  }
+  try {
+    await fbAuth.sendPasswordResetEmail(email);
+    showToast('📧 Password reset email sent!');
+  } catch (err) {
+    showAuthError(err.message || 'Could not send reset email.');
+  }
+}
+
+async function saveDisplayName() {
+  if (!currentUser) return;
+  const input = document.getElementById('profileDisplayNameInput');
+  const newName = input.value.trim();
+  if (!newName) return;
+
+  state.ownerName = newName;
+  if (currentUser.updateProfile) {
+    currentUser.updateProfile({ displayName: newName }).catch(() => {});
+  }
+  updateAppBranding();
+  save(true);
+  updateAuthUI();
+  showToast('Display name updated!');
+}
+
+async function signOutUser() {
+  if (!fbAuth) return;
+  if (cloudSync.pendingSave) {
+    await flushFirestoreSave();
+  }
+  await fbAuth.signOut();
+  closeAccountDialog();
+  showToast('Signed out');
+}
+
+// ============================================================================
 // Startup & Lifecycle Sync Hooks
 // ============================================================================
 
 function bindLifecycleEvents() {
-  // Close native dialogs on backdrop click
-  ['syncDialog', 'backupDialog'].forEach(id => {
+  // Close native dialogs on backdrop click (except mandatory onboarding)
+  ['authDialog', 'accountDialog', 'syncDialog', 'backupDialog'].forEach(id => {
     const dlg = document.getElementById(id);
     if (dlg) {
       dlg.addEventListener('click', e => {
@@ -1323,13 +1803,22 @@ function bindLifecycleEvents() {
 
   // Sync queued changes when internet returns
   window.addEventListener('online', () => {
-    if (syncConfig.token && syncConfig.dirty) {
+    if (currentUser && cloudSync.pendingSave) {
+      flushFirestoreSave();
+    } else if (!currentUser && syncConfig.token && syncConfig.dirty) {
       syncWithGitHub('push', { silent: true });
     }
   });
 
   // Flush pending push when leaving tab, or pull updates when returning
   document.addEventListener('visibilitychange', () => {
+    if (currentUser) {
+      if (document.visibilityState === 'hidden' && cloudSync.saveTimer) {
+        flushFirestoreSave();
+      }
+      return;
+    }
+
     if (!syncConfig.token) return;
     if (document.visibilityState === 'hidden') {
       if (syncRuntime.pushTimer) {
@@ -1350,10 +1839,11 @@ initTheme();
 loadSyncConfig();
 load();
 document.getElementById('sortSelect').value = state.sort || 'o';
+updateAppBranding();
 render();
 updateSyncUI();
 bindLifecycleEvents();
 
-if (syncConfig.token) {
+if (!initFirebase() && syncConfig.token) {
   syncWithGitHub('auto', { silent: true });
 }

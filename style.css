@@ -595,8 +595,8 @@ select {
   text-align: right;
 }
 
-/* Header Sync Button & Status Dot */
-.sync-btn {
+/* Header Sync & Auth Status Dot */
+.sync-btn, .auth-btn {
   gap: 7px;
 }
 
@@ -609,18 +609,157 @@ select {
   transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.sync-btn.is-synced .sync-dot {
+.sync-btn.is-synced .sync-dot,
+.auth-btn.is-synced .sync-dot {
   background: var(--success);
   box-shadow: 0 0 6px var(--success);
 }
 
-.sync-btn.is-syncing .sync-dot {
+.sync-btn.is-syncing .sync-dot,
+.auth-btn.is-syncing .sync-dot {
   background: var(--accent);
   animation: pulseDot 1s infinite ease-in-out;
 }
 
-.sync-btn.is-error .sync-dot {
+.sync-btn.is-error .sync-dot,
+.auth-btn.is-error .sync-dot {
   background: var(--danger);
+}
+
+/* Auth Modal */
+.google-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-weight: 700;
+  gap: 10px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+
+.auth-tab {
+  border: none;
+  background: none;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.auth-error-msg {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: var(--danger);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+
+.auth-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  padding: 10px 14px;
+}
+
+/* Account Modal */
+.account-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.account-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+  flex: none;
+}
+
+.account-meta {
+  min-width: 0;
+}
+
+.account-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.account-email {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.inline-edit-row {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-edit-row input {
+  flex: 1;
 }
 
 @keyframes pulseDot {
