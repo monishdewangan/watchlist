@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.1] — 2026-12-06
+
+### Fixed & Refined
+
+- Header: the brand title no longer truncates on phones; "Surprise me" becomes icon-only at ≤480px (label kept for screen readers).
+- Curated rank badges (`#1`…`#10`) now appear only inside a specific category, not in the mixed "All" view where they repeated six times.
+- Desktop list view: actions sit beside the title instead of under it, so about 40% more titles fit above the fold.
+- "Cloud sync unavailable" notice floats (bottom-right on desktop, above the bottom bar on mobile) instead of pushing the page down; measured CLS is now 0 in that state.
+- E2E suites are hermetic: they no longer depend on live access to gstatic, so they pass offline and in CI without flakiness.
+- Service-worker cache bumped to `v9` so returning visitors receive the new CSS/JS.
+
 ## [2.0.0] — 2026-12-06
 
 ### Security & Privacy

@@ -2910,3 +2910,69 @@ body.error-page {
     color: #000000;
   }
 }
+
+/* ==========================================================================
+   v2.0.1 refinements (verified at 320 / 390 / 768 / 1280 / 1920)
+   ========================================================================== */
+
+/* Sync notice floats instead of pushing the page down (keeps CLS ~0 when it appears) */
+.cloud-unavailable-banner {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 16px;
+  left: auto;
+  width: min(420px, calc(100vw - 32px));
+  margin: 0;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+@media (max-width: 767px) {
+  .cloud-unavailable-banner {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Keep the brand title readable on narrow phones: Surprise becomes icon-only */
+@media (max-width: 480px) {
+  .header-actions #surpriseBtn .surprise-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .header-actions #surpriseBtn {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+
+/* Desktop list rows: actions sit beside the text instead of under it */
+@media (min-width: 720px) {
+  .view-list .card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .view-list .card-body > .card-title-row,
+  .view-list .card-body > .card-meta-line,
+  .view-list .card-body > .card-overview {
+    grid-column: 1;
+  }
+
+  .view-list .card-body > .card-actions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    flex-wrap: nowrap;
+  }
+}

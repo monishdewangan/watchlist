@@ -50,7 +50,8 @@ def main():
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "gstatic.com" not in (m.location or {}).get("url", "") else None)
+            page.route("https://www.gstatic.com/**", lambda r: r.abort())
             page.route(
                 "https://api.jikan.moe/**",
                 lambda r: r.fulfill(status=200, content_type="application/json", body='{"data":[]}'),

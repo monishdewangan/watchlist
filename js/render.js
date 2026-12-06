@@ -134,7 +134,7 @@ export function renderCard(item, index = 0) {
   card.dataset.itemId = item.id;
   card.dataset.cat = item.c;
 
-  const showRank = state.sort === 'o' && item.k > 0 && item.k <= 10;
+  const showRank = state.tab !== 'all' && state.sort === 'o' && item.k > 0 && item.k <= 10;
 
   const posterWrap = el('div', 'card-poster-wrap');
   const metaObj = item.meta && !item.meta.failed ? item.meta : null;
@@ -279,7 +279,7 @@ function cardSignature(item) {
   const m = item.meta
     ? `${item.meta.poster || ''}|${item.meta.score || 0}|${item.meta.runtime || ''}|${item.meta.overview || ''}|${item.meta.failed ? 1 : 0}`
     : '';
-  const rankKey = state.sort === 'o' && item.k > 0 && item.k <= 10 ? item.k : 0;
+  const rankKey = state.tab !== 'all' && state.sort === 'o' && item.k > 0 && item.k <= 10 ? item.k : 0;
   return `${item.c}|${item.t}|${item.y}|${item.d}|${item.r}|${Boolean(item.note)}|${item.watchedAt || ''}|${rankKey}|${state.viewMode}|${state.tab === 'all'}|${runtime.highlightItemId === item.id}|${m}`;
 }
 

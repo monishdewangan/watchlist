@@ -85,3 +85,26 @@ Every checked foreground/background semantic pair passes WCAG 2.2 Level AA (`>= 
 
 - Final desktop and mobile captures (`1280px` and `390px` in light & dark modes) live in [`docs/screenshots/after/`](screenshots/after/).
 - Ongoing layout, overflow, CLS, and ARIA verification across `320px`–`1920px` runs live via [`tests/e2e/test_visual_regression.py`](../tests/e2e/test_visual_regression.py) and [`tests/e2e/test_a11y.py`](../tests/e2e/test_a11y.py).
+
+## Independent verification (v2.0.1)
+
+Re-measured from a clean copy with `npm ci`, a local static server, and Playwright Chromium. The sandbox had no access to Google's CDN, Jikan or TMDB, so the app ran in its offline/guest fallback.
+
+| Check                                                                           | Result                                                                                       |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm ci`, ESLint, Prettier `--check`                                            | Pass                                                                                         |
+| Unit tests (`npm run test:unit`)                                                | 10 / 10 pass                                                                                 |
+| E2E (`npm run test:e2e`, all 5 suites)                                          | Pass, including account-deletion and sync-safety suites                                      |
+| axe-core (WCAG 2.2 A/AA + best-practice), 320/390/768/1280/1920 px × light/dark | 0 violations in all 10 combinations                                                          |
+| Horizontal overflow at the same 10 combinations                                 | 0 px                                                                                         |
+| Layout shift (PerformanceObserver) at 390 and 1280 px                           | 0                                                                                            |
+| Lighthouse mobile                                                               | Performance 97, Accessibility 100, Best Practices 96, SEO 100 (LCP 1.9 s, TBT 170 ms, CLS 0) |
+| Lighthouse desktop                                                              | Performance 100, Accessibility 100, Best Practices 96, SEO 100 (LCP 0.4 s, TBT 0 ms, CLS 0)  |
+
+Best Practices 96 reflects console errors from the blocked third-party hosts in that environment; it is expected to be higher with normal network access, but that was not measured.
+
+### Not verified in that environment
+
+- Firestore security-rules tests (`npm run test:rules`) need the Firebase emulator (Java and a download from Google), so they were not run. The rules and the fields written by `js/sync.js` were compared by reading and match.
+- Real Firebase sign-in, Google popup sign-in, and the legacy single-document migration against a live project.
+- Jikan poster fetching and the optional TMDB Worker against the live services.
