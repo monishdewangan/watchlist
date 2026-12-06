@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Watchlist mark">
+  <defs>
+    <linearGradient id="wl-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171a24" />
+      <stop offset="100%" stop-color="#0b0c10" />
+    </linearGradient>
+    <linearGradient id="wl-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#wl-bg)" />
+  <rect
+    x="2"
+    y="2"
+    width="60"
+    height="60"
+    rx="13.5"
+    fill="none"
+    stroke="#f59e0b"
+    stroke-opacity="0.28"
+    stroke-width="1.5"
+  />
+  <!-- Notched cinema frame / watchlist bookmark -->
+  <path
+    d="M17 15h30a3 3 0 0 1 3 3v31.2c0 1.3-1.45 2.05-2.5 1.3L32 39.5 16.5 50.5c-1.05.75-2.5 0-2.5-1.3V18a3 3 0 0 1 3-3Z"
+    fill="none"
+    stroke="url(#wl-amber)"
+    stroke-width="3.6"
+    stroke-linejoin="round"
+  />
+  <!-- Centered projection play aperture -->
+  <path d="M27.5 23.2 39.5 30l-12 6.8V23.2Z" fill="url(#wl-amber)" />
+</svg>

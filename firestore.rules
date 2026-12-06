@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validCategory(c) {
+      return c in ['anime', 'animem', 'movies', 'mseries', 'web', 'kdrama'];
+    }
+
+    function validRootDoc(data) {
+      return data.keys().hasOnly(['ownerName', 'updatedAt', 'items', 'migratedV3', 'viewMode'])
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 60))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40))
+        && (!('migratedV3' in data) || data.migratedV3 is bool)
+        && (!('viewMode' in data) || data.viewMode in ['list', 'posters', 'compact'])
+        && (!('items' in data) || (data.items is list && data.items.size() <= 1500));
+    }
+
+    function validItemDoc(data) {
+      return data.keys().hasOnly(['id', 'c', 't', 'y', 'd', 'r', 'o', 'k', 'u', 'note', 'watchedAt', 'deleted', 'meta'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.c is string && validCategory(data.c)
+        && data.t is string && data.t.size() >= 1 && data.t.size() <= 160
+        && (!('y' in data) || (data.y is string && data.y.size() <= 20))
+        && data.d is int && data.d in [0, 1]
+        && data.r is int && data.r >= 0 && data.r <= 5
+        && (!('o' in data) || (data.o is number && data.o >= 0))
+        && (!('k' in data) || (data.k is int && data.k >= 0 && data.k <= 10000))
+        && data.u is number && data.u >= 0
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && (!('watchedAt' in data) || (data.watchedAt is string && data.watchedAt.size() <= 24))
+        && (!('deleted' in data) || data.deleted is bool)
+        && (!('meta' in data) || (data.meta is map && data.meta.size() <= 12));
+    }
+
+    match /watchlists/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validRootDoc(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      match /items/{itemId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && itemId.size() <= 64
+          && validItemDoc(request.resource.data)
+          && request.resource.data.id == itemId;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "watchlist",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-build static watchlist web app with modular ES architecture, WCAG 2.2 AA accessibility, PWA offline support, and per-item Firebase Firestore sync.",
+  "scripts": {
+    "lint": "eslint js worker tests",
+    "format": "prettier --write \"*.{html,css,md,json}\" \"js/**/*.js\" \"worker/**/*.js\" \"tests/**/*.mjs\"",
+    "format:check": "prettier --check \"*.{html,css,md,json}\" \"js/**/*.js\" \"worker/**/*.js\" \"tests/**/*.mjs\"",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:rules": "node --test tests/rules/*.test.mjs",
+    "test:e2e": "python -u tests/e2e/run_all.py",
+    "lhci": "lhci autorun"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "@lhci/cli": "^0.14.0",
+    "axe-core": "^4.14.1",
+    "eslint": "^9.15.0",
+    "prettier": "^3.3.3"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Watchlist — Movies, Anime, Series & K-Dramas",
+  "short_name": "Watchlist",
+  "description": "Personal watchlist for Anime, Movies, Series, and K-Dramas with real-time cloud sync.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0d12",
+  "theme_color": "#b45309",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
