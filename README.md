@@ -1,42 +1,23 @@
 # Monish’s Watchlist
 
-A clean, minimalist personal watchlist for Anime, Movies, TV Series, and K-Dramas with multi-user cloud accounts and cross-device sync.
+A fast, clean, zero-build personal watchlist for Anime, Movies, Series, and K-Dramas with multi-user accounts and real-time cross-device sync.
 
 ## Live Website
 
 [https://monishdewangan.github.io/watchlist/](https://monishdewangan.github.io/watchlist/)
 
-## Multi-User Accounts (Firebase Auth + Firestore)
-
-Each user can sign in with **Google** or **Email/Password** to keep their own private watchlist synced in real time across all their devices:
-
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) and register a Web App (`</>`).
-2. Paste your `firebaseConfig` object into `FIREBASE_CONFIG` at the top of `script.js`.
-3. In Firebase **Authentication → Sign-in method**, enable **Google** and **Email/Password**.
-4. In **Authentication → Settings → Authorized domains**, add `monishdewangan.github.io`.
-5. In **Firestore Database → Rules**, set per-user isolation rules:
-
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /watchlists/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-  }
-}
-```
-
 ## Features
 
-- **Per-User Cloud Accounts**: Google Sign-In & Email/Password with real-time cross-device sync and personalized branding.
-- **New-Account Onboarding**: New users can start with a blank list, copy the curated starter list (0 watched), or keep their current browser items.
-- **All & Category Tabs**: View everything together or filter by Anime Series, Anime Movies, Movies, Movie Series, Web Series, and K-Dramas.
-- **Download & Backup**: 1-click download of all Watched and To Watch titles as a readable `.txt` file, spreadsheet `.csv`, or full `.json` backup.
-- **Trailers & Surprise Me**: One-click YouTube trailer links on every card, plus a random picker for tonight.
-- **Theme**: Automatic Dark / Light mode detection with a manual toggle (`◐`).
+- **Multi-User Cloud Accounts**: Sign in with Google or Email/Password (powered by Firebase Auth + Firestore) so every person gets their own private, real-time synced watchlist across all devices.
+- **New-User Onboarding**: Start empty, load the curated starter list (0 watched), or migrate existing browser items.
+- **Categories & Progress**: All, Anime Series, Anime Movies, Movies, Movie Series, Web Series, and K-Dramas with live completion bars.
+- **Instant Search & Smart Match Hint**: Press `/` to search anywhere; if a title lives in another view or category, jump to it in one click.
+- **Undo-Safe Actions**: Removing a title shows a quick **Undo** toast instead of interrupting with popups.
+- **1-Click Download & Backup**: Export everything Watched & To Watch as `.txt`, `.csv`, or `.json`, plus optional GitHub Repo Sync inside Backup.
+- **Trailers & Surprise Me**: Direct YouTube trailer links on every title and a random unwatched picker.
+- **Dark / Light Theme**: Follows system theme with a manual toggle (`◐`).
 
-## How to Run Locally
+## Run Locally
 
 Open `index.html` directly in your browser, or run:
 

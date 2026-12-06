@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Personal watchlist for Anime, Movies, Series, and K-Dramas with real-time cloud sync.">
   <title>Monish’s Watchlist</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,18 +17,14 @@
         <p class="subtitle" id="progressText">Loading…</p>
       </div>
       <div class="header-actions">
-        <button class="btn btn-primary" onclick="surprise()">🎲 Surprise me</button>
-        <button class="btn" id="downloadBtn" onclick="downloadReadableList()" title="Download complete Watched & To-Watch list (.txt)">⬇️ Download</button>
+        <button class="btn btn-primary" onclick="surprise()" title="Pick a random unwatched title">🎲 Surprise me</button>
+        <button class="btn" id="downloadBtn" onclick="downloadReadableList()" title="Download complete Watched &amp; To-Watch list (.txt)">⬇️ Download</button>
         <button class="btn auth-btn" id="authBtn" onclick="openAuthOrAccount()" title="Sign in to sync your personal watchlist across all devices">
           <span class="sync-dot" id="authDot"></span>
           <span id="authLabel">👤 Sign In</span>
         </button>
-        <button class="btn sync-btn" id="syncBtn" onclick="openSync()" title="GitHub Cloud Sync">
-          <span class="sync-dot" id="syncDot"></span>
-          <span id="syncLabel">☁️ Sync</span>
-        </button>
-        <button class="btn" onclick="openBackup()" title="Backup or restore watchlist">💾 Backup</button>
-        <button class="btn btn-icon" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme">◐</button>
+        <button class="btn" onclick="openBackup()" title="Export, import, or backup watchlist">💾 Backup</button>
+        <button class="btn btn-icon" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle dark/light theme">◐</button>
       </div>
     </header>
 
@@ -34,21 +32,21 @@
     <section class="stats" id="statsGrid"></section>
 
     <!-- Category Tabs with Progress Bars -->
-    <nav class="categories" id="categoriesBar"></nav>
+    <nav class="categories" id="categoriesBar" aria-label="Categories"></nav>
 
     <!-- Tools: Status, Search, Sort -->
     <section class="tools">
-      <div class="segmented">
-        <button id="viewToWatch" class="active" onclick="setView(0)">To Watch</button>
-        <button id="viewWatched" onclick="setView(1)">Already Watched</button>
+      <div class="segmented" role="tablist">
+        <button id="viewToWatch" class="active" onclick="setView(0)" role="tab">To Watch</button>
+        <button id="viewWatched" onclick="setView(1)" role="tab">Already Watched</button>
       </div>
 
       <div class="search-wrap">
-        <input type="search" id="searchInput" placeholder="Search titles or year…" oninput="render()">
+        <input type="search" id="searchInput" placeholder="Search titles or year… ( / )" oninput="render()" autocomplete="off">
         <button class="clear-search" id="clearSearchBtn" onclick="clearSearch()" style="display:none;" aria-label="Clear">✕</button>
       </div>
 
-      <select id="sortSelect" onchange="render()">
+      <select id="sortSelect" onchange="render()" aria-label="Sort titles">
         <option value="o">Curated order</option>
         <option value="y-desc">Year (newest)</option>
         <option value="y-asc">Year (oldest)</option>
@@ -69,6 +67,15 @@
 
     <!-- Watchlist Grid -->
     <main class="grid" id="itemsList"></main>
+
+    <!-- Minimal Footer -->
+    <footer class="app-footer">
+      <span>Press <kbd>/</kbd> to search</span>
+      <span>•</span>
+      <button type="button" class="link-btn" onclick="downloadReadableList()">Download List</button>
+      <span>•</span>
+      <button type="button" class="link-btn" onclick="openBackup()">Backup</button>
+    </footer>
   </div>
 
   <!-- Sign In / Sign Up Modal -->
@@ -79,7 +86,7 @@
         <button class="dialog-close" onclick="closeAuthDialog()" aria-label="Close">✕</button>
       </div>
       <p class="dialog-desc">
-        Create your own private watchlist and sync it automatically across your phone, laptop, and tablet.
+        Keep your own private watchlist synced in real time across your phone, laptop, and tablet.
       </p>
 
       <div class="auth-error-msg" id="authErrorMsg" style="display:none;"></div>
@@ -140,7 +147,7 @@
 
       <div class="sync-status-card">
         <div class="sync-status-row">
-          <span class="sync-badge ok" id="cloudStatusBadge">☁️ Synced to Cloud</span>
+          <span class="sync-badge ok" id="cloudStatusBadge">☁️ Synced in Real Time</span>
           <span class="sync-time" id="cloudLastTime"></span>
         </div>
       </div>
@@ -183,15 +190,15 @@
     </div>
   </dialog>
 
-  <!-- GitHub Cloud Sync Modal (Fallback / Advanced) -->
+  <!-- GitHub Cloud Sync Modal (Advanced / Offline Repo Sync) -->
   <dialog id="syncDialog" class="dialog">
     <div class="dialog-content">
       <div class="dialog-header">
-        <h3>☁️ GitHub Sync</h3>
+        <h3>☁️ GitHub Repo Sync</h3>
         <button class="dialog-close" onclick="closeSync()" aria-label="Close">✕</button>
       </div>
       <p class="dialog-desc" id="syncStatusDesc">
-        Sync your watchlist via <code>data.json</code> in your GitHub repository.
+        Optional backup sync via <code>data.json</code> in a GitHub repository.
       </p>
 
       <div class="sync-status-card" id="syncStatusCard">
@@ -252,16 +259,17 @@
   <dialog id="backupDialog" class="dialog">
     <div class="dialog-content">
       <div class="dialog-header">
-        <h3>💾 Backup &amp; Restore</h3>
+        <h3>💾 Backup &amp; Export</h3>
         <button class="dialog-close" onclick="closeBackup()" aria-label="Close">✕</button>
       </div>
-      <p class="dialog-desc">Save a local file or restore your watchlist anytime.</p>
+      <p class="dialog-desc">Download your Watched and To-Watch lists or restore from a backup file.</p>
 
       <div class="dialog-actions">
         <button class="btn btn-primary" onclick="downloadReadableList()">📄 Download Readable List (.txt)</button>
         <button class="btn" onclick="exportCSV()">📊 Download Spreadsheet (.csv)</button>
         <button class="btn" onclick="exportData()">📥 Export Full Backup (.json)</button>
         <button class="btn" onclick="document.getElementById('fileInput').click()">📤 Import JSON Backup</button>
+        <button class="btn" id="backupGithubSyncBtn" onclick="closeBackup(); openSync();">☁️ GitHub Repo Sync</button>
         <input type="file" id="fileInput" accept=".json" style="display:none;" onchange="importData(event)">
       </div>
 
@@ -271,10 +279,10 @@
     </div>
   </dialog>
 
-  <!-- Lightweight Toast -->
+  <!-- Lightweight Toast (supports Undo button) -->
   <div id="toast" class="toast" aria-live="polite"></div>
 
-  <!-- Firebase Compat SDKs (Only active when FIREBASE_CONFIG is configured) -->
+  <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

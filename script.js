@@ -346,13 +346,31 @@ function getCategoryName(catId) {
   return cat ? cat.name : 'All';
 }
 
-function showToast(msg) {
+let lastDeleted = null;
+
+function showToast(msg, onUndo = null) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = msg;
+  el.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+
+  if (typeof onUndo === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-undo';
+    btn.textContent = 'Undo';
+    btn.onclick = () => {
+      el.classList.remove('show');
+      onUndo();
+    };
+    el.appendChild(btn);
+  }
+
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), onUndo ? 4500 : 2600);
 }
 
 // ============================================================================
@@ -781,8 +799,7 @@ function scheduleCloudPush(delayMs = 800) {
 }
 
 function updateSyncUI() {
-  const btn = document.getElementById('syncBtn');
-  const label = document.getElementById('syncLabel');
+  const backupBtn = document.getElementById('backupGithubSyncBtn');
   const badge = document.getElementById('syncStateBadge');
   const timeEl = document.getElementById('syncLastTime');
   const errEl = document.getElementById('syncErrorMsg');
@@ -791,12 +808,8 @@ function updateSyncUI() {
   const historyLink = document.getElementById('syncHistoryLink');
   const connectBtn = document.getElementById('syncConnectBtn');
 
-  if (!btn || !label) return;
-
-  btn.classList.remove('is-synced', 'is-syncing', 'is-error');
-
   if (!syncConfig.token) {
-    label.textContent = '☁️ Sync';
+    if (backupBtn) backupBtn.textContent = '☁️ GitHub Repo Sync';
     if (badge) {
       badge.textContent = 'Not Connected';
       badge.className = 'sync-badge';
@@ -809,6 +822,7 @@ function updateSyncUI() {
     return;
   }
 
+  if (backupBtn) backupBtn.textContent = '☁️ GitHub Repo Sync (Connected)';
   if (manualRow) manualRow.style.display = 'grid';
   if (footerRow) footerRow.style.display = 'flex';
   if (connectBtn) connectBtn.textContent = '🔄 Save Settings & Sync';
@@ -817,22 +831,16 @@ function updateSyncUI() {
   }
 
   if (syncRuntime.status === 'syncing') {
-    btn.classList.add('is-syncing');
-    label.textContent = 'Syncing…';
     if (badge) {
       badge.textContent = 'Syncing with GitHub…';
       badge.className = 'sync-badge';
     }
   } else if (syncRuntime.status === 'error') {
-    btn.classList.add('is-error');
-    label.textContent = syncConfig.dirty ? 'Retry Sync' : 'Sync Error';
     if (badge) {
       badge.textContent = 'Sync Error';
       badge.className = 'sync-badge err';
     }
   } else {
-    btn.classList.add('is-synced');
-    label.textContent = syncConfig.dirty ? 'Saving…' : 'Synced';
     if (badge) {
       badge.textContent = `Connected · ${syncConfig.owner}/${syncConfig.repo} (${syncConfig.branch})`;
       badge.className = 'sync-badge ok';
@@ -1066,12 +1074,25 @@ function resetStars(itemId, currentRating) {
 }
 
 function deleteItem(id) {
-  const item = state.items.find(x => x.id === id);
-  if (!item) return;
-  if (!confirm(`Remove “${item.t}”?`)) return;
+  const index = state.items.findIndex(x => x.id === id);
+  if (index === -1) return;
+  const removed = state.items[index];
+  lastDeleted = { item: { ...removed }, index };
+
   state.items = state.items.filter(x => x.id !== id);
   save(true);
   render();
+
+  showToast(`Removed “${removed.t}”`, () => {
+    if (!lastDeleted) return;
+    const { item, index: restoreAt } = lastDeleted;
+    lastDeleted = null;
+    item.u = Date.now();
+    state.items.splice(Math.min(restoreAt, state.items.length), 0, item);
+    save(true);
+    render();
+    showToast(`Restored “${item.t}”`);
+  });
 }
 
 function clearSearch() {
@@ -1109,7 +1130,7 @@ function render() {
   const isAllActive = state.tab === 'all' ? 'active' : '';
 
   let catsHtml = `
-    <button class="cat-btn ${isAllActive}" style="--cat-color: #818cf8" onclick="setTab('all')">
+    <button class="cat-btn cat-btn-all ${isAllActive}" style="--cat-color: #818cf8" onclick="setTab('all')">
       <div class="cat-title-row">
         <span>🌟 All</span>
         <span class="cat-count">${allWatched}/${allTotal}</span>
@@ -1174,7 +1195,23 @@ function render() {
 
   const listEl = document.getElementById('itemsList');
   if (!list.length) {
-    listEl.innerHTML = `<div class="empty-msg">Nothing here yet.</div>`;
+    let hintHtml = '';
+    if (q) {
+      const altMatches = items.filter(i => i.t.toLowerCase().includes(q) || (i.y && i.y.toLowerCase().includes(q)));
+      if (altMatches.length > 0) {
+        const firstMatch = altMatches[0];
+        const targetTab = altMatches.some(m => m.c !== state.tab) ? 'all' : state.tab;
+        const targetView = firstMatch.d;
+        const viewLabel = targetView ? 'Already Watched' : 'To Watch';
+        hintHtml = `
+          <div class="empty-hint-box">
+            <span>Found <b>${altMatches.length}</b> match in <b>${targetTab === 'all' ? 'All Categories · ' : ''}${viewLabel}</b>.</span>
+            <button type="button" class="btn btn-primary" onclick="state.tab='${targetTab}'; state.view=${targetView}; save(false); render();">Show Match</button>
+          </div>
+        `;
+      }
+    }
+    listEl.innerHTML = `<div class="empty-msg">${q ? 'No matching titles in this view.' : 'Nothing here yet.'}${hintHtml}</div>`;
     return;
   }
 
@@ -1798,6 +1835,23 @@ function bindLifecycleEvents() {
       dlg.addEventListener('click', e => {
         if (e.target === dlg) dlg.close();
       });
+    }
+  });
+
+  // Keyboard shortcuts: '/' focuses search, Escape clears search when focused
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const searchInput = document.getElementById('searchInput');
+
+    if (e.key === '/' && !isInput) {
+      e.preventDefault();
+      if (searchInput) {
+        searchInput.focus();
+        searchInput.select();
+      }
+    } else if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+      clearSearch();
     }
   });
 
