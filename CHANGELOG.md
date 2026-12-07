@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0] — 2026-12-06
+
+### Design
+
+- Header: progress summary moved into the header row on desktop (one fewer stacked row); the average rating only appears once something is rated; wordmark set entirely in Fraunces.
+- Phones: unwatched rows get a one-tap circular check on the right, so about twice as many titles fit above the fold; the toolbar is now search on one row and sort + layout toggle on the next.
+- Poster grid: every tile is a true 2:3 one-sheet. Titles without artwork get a category-tinted tile with a framed watermark initial instead of a landscape strip that repeated the title. The detail sheet uses the same tile (its category colours were previously undefined and rendered no background).
+- Category chips, segmented controls, search, selects (custom chevron, native in forced-colors) and the Add bar share one control height and radius; Add now reads as a single composer.
+- Cards are flat with a clear hover edge; "Watched" is a quiet secondary action; rows get a category-tinted initial tile.
+- Faint header glow that fades out before the sticky controls; translucent blurred bottom nav on phones.
+
+### Fixed
+
+- Tile initials no longer break on titles that start with an emoji or other astral-plane character, and "A"/"An" are skipped like "The".
+- Service-worker cache bumped to `v10` so returning visitors receive the new CSS/JS.
+
 ## [2.0.1] — 2026-12-06
 
 ### Fixed & Refined

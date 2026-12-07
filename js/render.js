@@ -23,14 +23,16 @@ export function renderStats(activeItems, watched) {
 
     const countStrong = el('strong', 'progress-strong', `${watched.length} / ${activeItems.length}`);
     const pctSpan = el('span', 'progress-metric', `${pct}%`);
-    const avgSpan = el('span', 'progress-metric', avg === '—' ? '—' : `${avg} / 5`);
     summary.append(
       countStrong,
       document.createTextNode(' watched · '),
       pctSpan,
-      document.createTextNode(' complete · Avg '),
-      avgSpan
+      document.createTextNode(' complete')
     );
+    // Only show an average once something has actually been rated
+    if (avg !== '—') {
+      summary.append(document.createTextNode(' · Avg '), el('span', 'progress-metric', `${avg} / 5`));
+    }
 
     const track = el('div', 'progress-strip-track');
     track.setAttribute('aria-hidden', 'true');
@@ -112,17 +114,21 @@ export function resetStars(starsRow, currentRating) {
   });
 }
 
+export function titleInitial(title) {
+  // Array.from keeps emoji / astral-plane characters whole (charAt(0) would split the surrogate pair)
+  const first = Array.from(String(title).replace(/^(the|a|an)\s+/i, ''))[0];
+  return first ? first.toUpperCase() : '?';
+}
+
 function buildTypographicTile(item) {
   const tile = el('div', 'poster-tile');
   tile.setAttribute('aria-hidden', 'true');
+  const initial = titleInitial(item.t);
   if (state.viewMode === 'posters') {
-    tile.appendChild(el('span', 'poster-tile-title', item.t));
+    // Poster grid: a designed 2:3 "one-sheet" with a watermark initial (drawn in CSS from data-initial).
+    // The title is not repeated here because it already sits directly under the tile.
+    tile.dataset.initial = initial;
   } else {
-    const initial =
-      item.t
-        .replace(/^The\s+/i, '')
-        .charAt(0)
-        .toUpperCase() || '?';
     tile.appendChild(el('span', 'poster-tile-mini', initial));
   }
   return tile;

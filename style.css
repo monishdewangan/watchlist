@@ -149,101 +149,113 @@
   --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.16);
   --shadow-sheet: 0 20px 56px rgba(15, 23, 42, 0.22);
+
+  /* v3 design layer */
+  --seg-active: #ffffff;
+  --glow: rgba(180, 83, 9, 0.07);
+  --radius-card: 14px;
 }
 
 /* Accessible Category Palette (Light >= 6.0:1 text even on tinted chips, Dark >= 7.0:1 text) */
 .cat-btn[data-cat='all'],
-.card[data-cat='all'] {
+.card[data-cat='all'],
+.sheet-poster-box[data-cat='all'] {
   --cat-color: #6366f1;
   --cat-text: #3730a3;
 }
 .cat-btn[data-cat='anime'],
-.card[data-cat='anime'] {
+.card[data-cat='anime'],
+.sheet-poster-box[data-cat='anime'] {
   --cat-color: #db2777;
   --cat-text: #831843;
 }
 .cat-btn[data-cat='animem'],
-.card[data-cat='animem'] {
+.card[data-cat='animem'],
+.sheet-poster-box[data-cat='animem'] {
   --cat-color: #7c3aed;
   --cat-text: #4c1d95;
 }
 .cat-btn[data-cat='movies'],
-.card[data-cat='movies'] {
+.card[data-cat='movies'],
+.sheet-poster-box[data-cat='movies'] {
   --cat-color: #ca8a04;
   --cat-text: #713f12;
 }
 .cat-btn[data-cat='mseries'],
-.card[data-cat='mseries'] {
+.card[data-cat='mseries'],
+.sheet-poster-box[data-cat='mseries'] {
   --cat-color: #0284c7;
   --cat-text: #075985;
 }
 .cat-btn[data-cat='web'],
-.card[data-cat='web'] {
+.card[data-cat='web'],
+.sheet-poster-box[data-cat='web'] {
   --cat-color: #059669;
   --cat-text: #065f46;
 }
 .cat-btn[data-cat='kdrama'],
-.card[data-cat='kdrama'] {
+.card[data-cat='kdrama'],
+.sheet-poster-box[data-cat='kdrama'] {
   --cat-color: #ea580c;
   --cat-text: #7c2d12;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='all'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='all'] {
     --cat-color: #818cf8;
     --cat-text: #c7d2fe;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='anime'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='anime'] {
     --cat-color: #f472b6;
     --cat-text: #fbcfe8;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='animem'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='animem'] {
     --cat-color: #a78bfa;
     --cat-text: #ddd6fe;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='movies'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='movies'] {
     --cat-color: #e0b33a;
     --cat-text: #fde68a;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='mseries'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='mseries'] {
     --cat-color: #38bdf8;
     --cat-text: #bae6fd;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='web'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='web'] {
     --cat-color: #34d399;
     --cat-text: #a7f3d0;
   }
-  :root:not([data-theme='light']) :is(.cat-btn, .card)[data-cat='kdrama'] {
+  :root:not([data-theme='light']) :is(.cat-btn, .card, .sheet-poster-box)[data-cat='kdrama'] {
     --cat-color: #fb923c;
     --cat-text: #fed7aa;
   }
 }
 
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='all'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='all'] {
   --cat-color: #818cf8;
   --cat-text: #c7d2fe;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='anime'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='anime'] {
   --cat-color: #f472b6;
   --cat-text: #fbcfe8;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='animem'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='animem'] {
   --cat-color: #a78bfa;
   --cat-text: #ddd6fe;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='movies'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='movies'] {
   --cat-color: #e0b33a;
   --cat-text: #fde68a;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='mseries'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='mseries'] {
   --cat-color: #38bdf8;
   --cat-text: #bae6fd;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='web'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='web'] {
   --cat-color: #34d399;
   --cat-text: #a7f3d0;
 }
-:root[data-theme='dark'] :is(.cat-btn, .card)[data-cat='kdrama'] {
+:root[data-theme='dark'] :is(.cat-btn, .card, .sheet-poster-box)[data-cat='kdrama'] {
   --cat-color: #fb923c;
   --cat-text: #fed7aa;
 }
@@ -282,6 +294,8 @@
     --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.44);
     --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.62);
     --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.72);
+    --seg-active: #2a3042;
+    --glow: rgba(245, 158, 11, 0.09);
   }
 }
 
@@ -318,6 +332,8 @@
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.44);
   --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.62);
   --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.72);
+  --seg-active: #2a3042;
+  --glow: rgba(245, 158, 11, 0.09);
 }
 
 @media (prefers-contrast: more) {
@@ -2974,5 +2990,513 @@ body.error-page {
     grid-row: 1 / span 3;
     align-self: center;
     flex-wrap: nowrap;
+  }
+}
+
+/* ==========================================================================
+   v3 design layer — hierarchy, density and finish
+   Reads top to bottom as: atmosphere, header, controls, composer, cards, poster tiles, mobile, motion.
+   Everything here refines the system above; no tokens are redefined except in the theme blocks.
+   ========================================================================== */
+
+/* Atmosphere: a faint projector glow that fades out inside the header row, so it never meets the sticky controls */
+body::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 96px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(60% 100% at 14% 0%, var(--glow), transparent 100%);
+}
+
+/* Sticky controls: translucent so the glow and scrolling titles read through softly */
+.sticky-controls {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Header: brand, progress and actions share one row on wide screens */
+.header {
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-3);
+}
+
+.header-brand {
+  flex: none;
+}
+
+.header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  letter-spacing: -0.015em;
+}
+
+.header h1 span {
+  color: inherit;
+}
+
+.progress-strip {
+  flex: 1 1 280px;
+  order: 2;
+  max-width: 420px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 7px;
+}
+
+.progress-strip-text {
+  font-size: var(--text-sm);
+  white-space: normal;
+}
+
+.progress-strip-track {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  height: 4px;
+}
+
+.progress-strip-track {
+  background: color-mix(in srgb, var(--text-strong) 11%, transparent);
+}
+
+.progress-strip-fill {
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+}
+
+.header-actions {
+  order: 3;
+}
+
+@media (max-width: 767px) {
+  .header {
+    row-gap: var(--space-2);
+  }
+
+  .header-actions {
+    order: 2;
+  }
+
+  .progress-strip {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    margin: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .progress-strip-text {
+    flex: none;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .progress-strip-track {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* Buttons: quieter secondary, confident primary */
+.btn {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.btn-primary {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Category chips: one light chip per category, progress as a hairline underneath */
+.categories {
+  gap: 8px;
+  min-height: 0;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.categories::-webkit-scrollbar {
+  display: none;
+}
+
+.cat-btn {
+  min-width: 0;
+  padding: 8px 12px 7px;
+  gap: 6px;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cat-btn:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.cat-btn.active {
+  background: color-mix(in srgb, var(--cat-color) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--cat-color) 75%, transparent);
+  box-shadow: none;
+}
+
+.cat-bar {
+  height: 3px;
+}
+
+/* Toolbar: one control height, one radius */
+.segmented,
+.view-toggle {
+  border-radius: 11px;
+  padding: 3px;
+}
+
+.segmented button {
+  border-radius: 8px;
+  padding: 7px 16px;
+}
+
+.segmented button.active {
+  background: var(--seg-active);
+  color: var(--text-strong);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--border);
+}
+
+.view-mode-btn {
+  border-radius: 8px;
+}
+
+.view-mode-btn.active {
+  background: var(--seg-active);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--border);
+}
+
+.search-wrap input,
+.add-input-wrap input,
+select {
+  min-height: 40px;
+  border-radius: 10px;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.search-wrap input:hover,
+select:hover {
+  border-color: var(--border-strong);
+}
+
+.search-wrap input:focus-visible,
+.add-input-wrap input:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Custom select chevron (slate-500 works on both themes); native control returns in forced-colors */
+select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%2364748b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>');
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 14px;
+}
+
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+    padding-right: 12px;
+  }
+}
+
+/* Composer: Add bar reads as one object instead of five loose controls */
+.add-bar {
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.add-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.add-bar .add-input-wrap input,
+.add-bar select {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.add-bar .add-input-wrap input:focus-visible,
+.add-bar select:focus-visible {
+  box-shadow: none;
+}
+
+.add-bar select:hover {
+  background-color: var(--surface-alt);
+}
+
+.add-bar > .btn:not(.btn-primary) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.add-bar > .btn:not(.btn-primary):hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: transparent;
+}
+
+/* Cards: flat by default, a clear edge on hover, no shadow stack */
+.card {
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+
+.card.is-highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.card-title {
+  letter-spacing: -0.005em;
+}
+
+.meta-sep {
+  opacity: 0.45;
+}
+
+/* "Watched" is a secondary action: quiet until you reach for it */
+.card-btn {
+  border-radius: 9px;
+}
+
+.card-btn-primary {
+  background: transparent;
+  color: var(--text);
+}
+
+.card-btn-primary:hover {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+/* List and compact rows: category-tinted tile with a colored initial */
+.view-list .card-poster-wrap:not(.has-poster),
+.view-compact .card-poster-wrap:not(.has-poster) {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--cat-color) 24%, var(--surface-alt)),
+    var(--surface-alt)
+  );
+  border-color: color-mix(in srgb, var(--cat-color) 30%, var(--border));
+}
+
+.view-list .card-poster-wrap {
+  border-radius: 10px;
+}
+
+.poster-tile-mini {
+  color: var(--cat-text);
+}
+
+/* Poster grid: every tile is a true 2:3 one-sheet, with or without artwork */
+.view-posters .card-poster-wrap,
+.sheet-poster-box {
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
+}
+
+.view-posters .card-poster-wrap {
+  border-bottom: 0;
+}
+
+.view-posters .card-poster-wrap:not(.has-poster) {
+  height: auto;
+}
+
+.view-posters .poster-tile,
+.sheet-poster-box .poster-tile {
+  display: block;
+  padding: 0;
+  background:
+    radial-gradient(120% 80% at 18% 0%, color-mix(in srgb, var(--cat-color) 30%, transparent), transparent 62%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cat-color) 14%, var(--surface-alt)), var(--surface-alt));
+}
+
+.view-posters .poster-tile::before,
+.sheet-poster-box .poster-tile::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid color-mix(in srgb, var(--cat-color) 40%, transparent);
+  border-radius: 8px;
+}
+
+.view-posters .poster-tile::after,
+.sheet-poster-box .poster-tile::after {
+  content: attr(data-initial);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -54%);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 64px;
+  font-size: 42cqw;
+  line-height: 1;
+  color: color-mix(in srgb, var(--cat-color) 46%, transparent);
+}
+
+.view-posters .card-body {
+  padding: 10px 12px 12px;
+}
+
+.view-posters .card-actions {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.priority-badge {
+  letter-spacing: 0.01em;
+}
+
+/* Footer */
+.app-footer {
+  margin-top: var(--space-10);
+}
+
+/* Mobile: rows get a one-tap check on the right so far more titles fit on screen */
+@media (max-width: 719px) {
+  .view-list .card:not(:has(.stars)) .card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    align-items: center;
+  }
+
+  .view-list .card:not(:has(.stars)) .card-body > .card-title-row,
+  .view-list .card:not(:has(.stars)) .card-body > .card-meta-line,
+  .view-list .card:not(:has(.stars)) .card-body > .card-overview {
+    grid-column: 1;
+  }
+
+  .view-list .card:not(:has(.stars)) .card-body > .card-actions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    flex-wrap: nowrap;
+  }
+
+  :is(.view-list, .view-compact) .card:not(:has(.stars)) .card-btn-primary {
+    width: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border-color: var(--border-strong);
+  }
+
+  :is(.view-list, .view-compact) .card:not(:has(.stars)) .card-btn-primary .card-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  :is(.view-list, .view-compact) .card:not(:has(.stars)) .card-more-btn {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .view-list .card {
+    padding: 10px 8px 10px 10px;
+  }
+
+  .mobile-bottom-nav {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border-top-color: var(--border);
+    box-shadow: none;
+  }
+
+  .mob-nav-btn {
+    border-radius: 12px;
+  }
+
+  .mob-nav-btn .icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Toolbar: search on its own row, then sort + layout toggle sharing the next one */
+@media (max-width: 767px) {
+  .tools-right {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .tools-right select {
+    flex: 1 1 auto;
+    max-width: none;
+    padding: 8px 34px 8px 12px;
+  }
+}
+
+/* Motion: press feedback only; nothing animates on load */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled),
+  .card-btn:active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  body::before {
+    display: none;
+  }
+}
+
+@media print {
+  body::before {
+    display: none;
   }
 }

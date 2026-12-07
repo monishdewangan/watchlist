@@ -43,7 +43,7 @@ import {
   searchQuickAddCatalog
 } from './metadata.js';
 import { openInsightsDialog } from './insights.js';
-import { render, renderStats, updateStarsRowVisuals, hoverStars, resetStars } from './render.js';
+import { render, renderStats, updateStarsRowVisuals, hoverStars, resetStars, titleInitial } from './render.js';
 import { flushPendingItems, syncItemMetaOnly } from './sync.js';
 import {
   initFirebase,
@@ -326,7 +326,8 @@ function renderDetailSheet(itemId) {
     mediaWrap.appendChild(img);
   } else {
     const tile = el('div', 'poster-tile');
-    tile.appendChild(el('span', 'poster-tile-title', item.t));
+    tile.setAttribute('aria-hidden', 'true');
+    tile.dataset.initial = titleInitial(item.t);
     mediaWrap.appendChild(tile);
   }
 

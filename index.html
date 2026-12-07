@@ -427,6 +427,13 @@
           </svg>
           <h1 id="appHeading">Monish’s <span>Watchlist</span></h1>
         </div>
+        <!-- Compact progress summary lives in the header row so the list starts higher on the page -->
+        <section class="progress-strip" id="statsGrid" aria-label="Watchlist progress">
+          <p class="progress-strip-text" id="progressText">Preparing your watchlist…</p>
+          <div class="progress-strip-track" aria-hidden="true">
+            <div class="progress-strip-fill"></div>
+          </div>
+        </section>
         <div class="header-actions">
           <button
             type="button"
@@ -550,14 +557,6 @@
             <button type="button" class="btn btn-compact btn-primary" data-action="refresh-verification">
               I’ve Verified
             </button>
-          </div>
-        </section>
-
-        <!-- Compact Inline Progress Strip -->
-        <section class="progress-strip" id="statsGrid" aria-label="Watchlist progress">
-          <p class="progress-strip-text" id="progressText">Preparing your watchlist…</p>
-          <div class="progress-strip-track" aria-hidden="true">
-            <div class="progress-strip-fill"></div>
           </div>
         </section>
 

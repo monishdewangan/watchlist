@@ -64,3 +64,13 @@ One primary owner (plus individual signed-in users via isolated `watchlists/{uid
 - **Spacing / Radii / Motion:** `4px`–`40px` scale (`--space-1`..`--space-10`), `6px`–`9999px` radii (`--radius-xs`..`--radius-pill`), `120ms`–`240ms` easing (`--dur-instant`..`--dur-sheet`), `--max-w: 1380px`.
 - **Visual Captures:** Representative desktop and mobile light/dark captures live in [`docs/screenshots/after/`](screenshots/after/); responsive viewports (`320px`–`1920px`) and all dialogs are verified dynamically by [`tests/e2e/test_visual_regression.py`](../tests/e2e/test_visual_regression.py) and [`tests/e2e/test_a11y.py`](../tests/e2e/test_a11y.py).
 - **Accessibility & Performance Verification:** Verified with `axe-core` (`0` violations under real CSP), Playwright `aria_snapshot()` ARIA tree inspection, visual regression checks across `320px`–`1920px`, and Lighthouse CI (`Performance 95–98` mobile / `100` desktop, `Accessibility 100`, `Best Practices 100`, `SEO 100`, `CLS < 0.001`). Manual screen-reader speech output (NVDA/VoiceOver) and Java-dependent local Firestore Emulator (`npm run test:rules`) were not exercised on this workstation and are noted honestly in [`docs/AUDIT.md`](AUDIT.md).
+
+---
+
+## 7. v2.1 Design Layer
+
+- **Density first:** progress lives in the header row; category chips, toolbar and composer share one 40px control height and 10–14px radii. On phones the primary row action is a 44px circular check at the right edge, which roughly doubles the titles visible above the fold.
+- **Designed absence, v2:** a poster-less title is a true 2:3 one-sheet in the poster grid (category-tinted wash, inset frame, watermark initial drawn from `data-initial`) and a tinted initial tile in list/compact rows. The title appears once, under the tile.
+- **One accent, one job:** amber is reserved for primary actions and the brand mark; the active status segment is a neutral raised pill (`--seg-active`).
+- **Motion:** none on load; only press feedback (`scale(.97)`), already disabled under `prefers-reduced-motion`.
+- **Known limits:** the colour-tinted tiles are decorative (`aria-hidden`); the watermark initial is generated content, so it is not announced and not contrast-tested by axe.
