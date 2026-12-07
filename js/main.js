@@ -43,7 +43,14 @@ import {
   searchQuickAddCatalog
 } from './metadata.js';
 import { openInsightsDialog } from './insights.js';
-import { render, renderStats, updateStarsRowVisuals, hoverStars, resetStars, titleInitial } from './render.js';
+import {
+  render,
+  renderStats,
+  updateStarsRowVisuals,
+  hoverStars,
+  resetStars,
+  titleInitial
+} from './render.js';
 import { flushPendingItems, syncItemMetaOnly } from './sync.js';
 import {
   initFirebase,

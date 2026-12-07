@@ -3354,7 +3354,11 @@ select {
   display: block;
   padding: 0;
   background:
-    radial-gradient(120% 80% at 18% 0%, color-mix(in srgb, var(--cat-color) 30%, transparent), transparent 62%),
+    radial-gradient(
+      120% 80% at 18% 0%,
+      color-mix(in srgb, var(--cat-color) 30%, transparent),
+      transparent 62%
+    ),
     linear-gradient(165deg, color-mix(in srgb, var(--cat-color) 14%, var(--surface-alt)), var(--surface-alt));
 }
 
