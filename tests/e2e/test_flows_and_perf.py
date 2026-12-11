@@ -70,12 +70,12 @@ def main():
         page.wait_for_selector(".card-title:has-text('Prompted Title')", timeout=3000)
         assert page.locator(".card-title", has_text="Prompted Title").count() == 1
 
-        page.fill("#addInput", "fight-club!!")
+        page.fill("#addInput", "pulp-fiction!!")
         page.select_option("#addCategorySelect", "anime")
         page.click("#addBtn")
         page.wait_for_selector("#duplicateDialog[open]", timeout=3000)
         page.click("[data-action='open-existing-duplicate']")
-        assert page.locator(".card.is-highlight", has_text="Fight Club").count() == 1
+        assert page.locator(".card.is-highlight", has_text="Pulp Fiction").count() == 1
 
         page.fill("#addInput", "x" * 170)
         assert len(page.input_value("#addInput")) == 160
@@ -174,7 +174,7 @@ def main():
         # Import preview (Merge / Replace + Undo)
         backup = {
             "items": [
-                {"id": "11111111-1111-4111-8111-111111111111", "c": "movies", "t": "Fight Club", "y": "1999", "d": 0, "r": 0},
+                {"id": "11111111-1111-4111-8111-111111111111", "c": "movies", "t": "Pulp Fiction", "y": "1994", "d": 0, "r": 0},
                 {"id": "22222222-2222-4222-8222-222222222222", "c": "movies", "t": "Preview Imported Movie", "y": "2024", "d": 0, "r": 0},
                 {"id": "bad", "c": "badcat", "t": "Invalid", "y": "2024", "d": 0, "r": 0}
             ]
@@ -200,7 +200,7 @@ def main():
         page.click(".cat-btn[data-tab='all']")
         page.evaluate("""() => {
           const store = JSON.parse(localStorage.getItem('monish-watchlist-v1'));
-          for (let i = 0; i < 200; i++) {
+          for (let i = 0; i < 270; i++) {
             store.items.push({
               id: crypto.randomUUID(), c: 'movies', t: `Bulk ${i}`, y: '2024',
               d: 0, r: 0, o: 1000 + i, k: 0, u: Date.now(), deleted: false

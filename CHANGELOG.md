@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1] — 2026-12-11
+
+### Updated
+
+- Starter watchlist (`data/seed.json`): refined to the 40-title To-Watch Shortlist (v2) ranked by priority across Anime Series (6), Anime Movies (3), Movies (20), Movie Series (4), Web Series (5), and K-Dramas (2).
+- Updated onboarding label for the curated 40-title shortlist and bumped service-worker cache to `v11` so returning visitors pick up the new starter seed immediately.
+
 ## [2.1.0] — 2026-12-06
 
 ### Design

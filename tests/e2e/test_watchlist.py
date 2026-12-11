@@ -142,10 +142,8 @@ def main():
         pb.goto(base_url, wait_until="domcontentloaded")
         pb.wait_for_selector("#itemsList .card", timeout=5000)
         pb.wait_for_selector("#cloudFallbackBanner:not([hidden])", timeout=6000)
-        assert pb.locator("#itemsList .card").count() == 60
-        assert "155" in pb.locator("#progressText").inner_text()
-        pb.click("[data-action='load-more']")
-        assert pb.locator("#itemsList .card").count() == 120
+        assert pb.locator("#itemsList .card").count() == 40
+        assert "40" in pb.locator("#progressText").inner_text()
         assert not pb_errors, f"Uncaught page errors with blocked CDN: {pb_errors}"
         ctx_blocked.close()
 
