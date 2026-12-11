@@ -62,12 +62,9 @@ jobs:
       - name: Run Lighthouse CI budgets
         run: npm run lhci
 
-  deploy:
+  build:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: quality
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,9 +77,17 @@ jobs:
           cp index.html 404.html style.css manifest.webmanifest sw.js _site/
           cp -r js data assets _site/
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
