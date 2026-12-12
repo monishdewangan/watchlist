@@ -15,7 +15,7 @@ import {
 } from './data.js';
 import { state, cloudSync, runtime, nextTimestamp, syncOrderCursor, getOwnerDisplayName } from './state.js';
 import { showToast, closeDialog, updateAppBranding } from './ui.js';
-import { save, savePendingQueue, setSyncSaveHook } from './storage.js';
+import { save, savePendingQueue, setSyncSaveHook, syncCuratedBannerState } from './storage.js';
 import { render } from './render.js';
 
 let authUiUpdater = null;
@@ -174,6 +174,7 @@ export function attachPerItemListeners(uid) {
         save(false);
         render();
       }
+      syncCuratedBannerState();
 
       if (navigator.onLine === false) {
         cloudSync.status = 'offline';

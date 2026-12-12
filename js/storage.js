@@ -117,6 +117,29 @@ export function save(markDirty = true, changedIds = [], rootChanged = false) {
   }
 }
 
+export function syncCuratedBannerState() {
+  const banner = document.getElementById('curatedUpdateBanner');
+  if (!banner) return;
+  try {
+    if (localStorage.getItem(EDITION_KEY)) {
+      banner.hidden = true;
+      return;
+    }
+  } catch {}
+  const active = state.items.filter((i) => !i.deleted);
+  const watched = active.filter((i) => i.d === 1);
+  const kdramaWatched = watched.filter((i) => i.c === 'kdrama').length;
+  const alreadyCurated = active.length === 166 && watched.length === 67 && kdramaWatched >= 3;
+  if (alreadyCurated) {
+    try {
+      localStorage.setItem(EDITION_KEY, '1');
+    } catch {}
+    banner.hidden = true;
+    return;
+  }
+  banner.hidden = Boolean(!runtime.curatedUpdatePrompt && !runtime.currentUser);
+}
+
 export function load(storageKey = STORAGE_KEY, allowSeed = true) {
   try {
     const raw = localStorage.getItem(storageKey);

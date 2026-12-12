@@ -78,6 +78,7 @@ import {
   confirmImport,
   importData,
   previewCuratedUpdate,
+  applyCuratedWatchlistNow,
   resetToDefaults
 } from './export.js';
 
@@ -818,6 +819,9 @@ function handleActionClick(e) {
       break;
     case 'load-curated-watchlist':
       previewCuratedUpdate();
+      break;
+    case 'apply-curated-watchlist':
+      applyCuratedWatchlistNow();
       break;
     case 'dismiss-curated-update': {
       try {

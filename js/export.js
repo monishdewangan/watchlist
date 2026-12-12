@@ -309,6 +309,41 @@ export function confirmImport(mode) {
   }
 }
 
+export function applyCuratedWatchlistNow() {
+  const { items } = buildCuratedWatchlistItems(true);
+  const existingByKey = new Map();
+  state.items
+    .filter((i) => !i.deleted)
+    .forEach((cur) => {
+      existingByKey.set(`${cur.c}|${normalizeTitleForCompare(cur.t)}`, cur);
+    });
+
+  const mergedItems = items.map((nextItem) => {
+    const prev = existingByKey.get(`${nextItem.c}|${normalizeTitleForCompare(nextItem.t)}`);
+    if (!prev) return nextItem;
+    const copy = { ...nextItem };
+    if (copy.d === 1 && prev.r > 0) copy.r = prev.r;
+    if (copy.d === 1 && prev.watchedAt) copy.watchedAt = prev.watchedAt;
+    if (prev.meta && !prev.meta.failed) copy.meta = prev.meta;
+    return copy;
+  });
+
+  const prevSnapshot = state.items.map((i) => ({ ...i }));
+  const changedIds = replaceAllItemsWithTombstones(mergedItems);
+  save(true, changedIds);
+  try {
+    localStorage.setItem(EDITION_KEY, '1');
+  } catch {}
+  const updateBanner = document.getElementById('curatedUpdateBanner');
+  if (updateBanner) updateBanner.hidden = true;
+  closeDialog('importPreviewDialog');
+  closeDialog('backupDialog');
+  render();
+  showToast('Applied Dec 2026 watchlist (67 watched, 99 to watch)', () =>
+    restoreItemsSnapshot(prevSnapshot, 'Restored previous list')
+  );
+}
+
 export function previewCuratedUpdate() {
   const { items } = buildCuratedWatchlistItems(true);
   const checked = validateAndSanitizePayload({
