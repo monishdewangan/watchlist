@@ -12,7 +12,7 @@ import {
   validateAndSanitizePayload
 } from './data.js';
 import { state, cloudSync, runtime, nextTimestamp, allocateOrder, syncOrderCursor } from './state.js';
-import { openDialog } from './ui.js';
+import { openDialog, closeDialog } from './ui.js';
 
 let syncSaveHook = null;
 let curatedDialogShown = false;
@@ -130,6 +130,7 @@ export function syncCuratedBannerState() {
   try {
     if (localStorage.getItem(edKey)) {
       banner.hidden = true;
+      closeDialog('curatedUpdateDialog');
       return;
     }
   } catch {}
@@ -139,9 +140,11 @@ export function syncCuratedBannerState() {
   const alreadyCurated = active.length >= 166 && watched.length >= 67 && kdramaWatched >= 3;
   if (alreadyCurated) {
     try {
+      localStorage.setItem(EDITION_KEY, '1');
       localStorage.setItem(edKey, '1');
     } catch {}
     banner.hidden = true;
+    closeDialog('curatedUpdateDialog');
     return;
   }
   banner.hidden = Boolean(!runtime.curatedUpdatePrompt && !runtime.currentUser);

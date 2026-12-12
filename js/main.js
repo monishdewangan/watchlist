@@ -6,6 +6,7 @@ import {
   CATEGORIES,
   ALLOWED_CATEGORY_IDS,
   ALLOWED_VIEW_MODES,
+  EDITION_KEY,
   PAGE_SIZE,
   loadSeedData,
   makeItem,
@@ -35,7 +36,7 @@ import {
   syncAddControlsToViewAndTab,
   updateAddCharCount
 } from './ui.js';
-import { save, load, purgeLegacyGitHubSync, syncCuratedBannerState, activeEditionKey } from './storage.js';
+import { save, load, purgeLegacyGitHubSync, activeEditionKey } from './storage.js';
 import {
   isAnimeCat,
   setMetaSyncHook,
@@ -825,6 +826,7 @@ function handleActionClick(e) {
       break;
     case 'dismiss-curated-update': {
       try {
+        localStorage.setItem(EDITION_KEY, '1');
         localStorage.setItem(activeEditionKey(), '1');
       } catch {}
       const banner = document.getElementById('curatedUpdateBanner');
@@ -1385,7 +1387,6 @@ async function boot() {
   syncAddControlsToViewAndTab();
   updateAppBranding();
   render();
-  syncCuratedBannerState();
   bindEvents();
   try {
     const deepId = new URL(window.location.href).searchParams.get('item');

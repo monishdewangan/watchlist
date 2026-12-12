@@ -4,6 +4,7 @@
 
 import {
   CATEGORIES,
+  EDITION_KEY,
   getCategoryName,
   formatPossessiveName,
   normalizeTitleForCompare,
@@ -331,6 +332,7 @@ export function applyCuratedWatchlistNow() {
   const changedIds = replaceAllItemsWithTombstones(mergedItems);
   save(true, changedIds);
   try {
+    localStorage.setItem(EDITION_KEY, '1');
     localStorage.setItem(activeEditionKey(), '1');
   } catch {}
   const updateBanner = document.getElementById('curatedUpdateBanner');

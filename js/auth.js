@@ -28,7 +28,8 @@ import {
   savePendingQueue,
   seedStarterToWatch,
   save,
-  load
+  load,
+  syncCuratedBannerState
 } from './storage.js';
 import { render } from './render.js';
 import {
@@ -190,6 +191,7 @@ async function handleAuthStateChanged(user) {
     }
     updateAuthUI();
     updateVerifyBanner();
+    syncCuratedBannerState();
     return;
   }
 
@@ -233,6 +235,7 @@ async function handleAuthStateChanged(user) {
 export async function initFirebase(forceRetry = false) {
   if (!isFirebaseConfigured()) {
     updateAuthUI();
+    syncCuratedBannerState();
     return false;
   }
 
@@ -240,6 +243,7 @@ export async function initFirebase(forceRetry = false) {
   if (!sdk) {
     updateCloudFallbackBanner(true);
     updateAuthUI();
+    syncCuratedBannerState();
     return false;
   }
 
@@ -269,6 +273,7 @@ export async function initFirebase(forceRetry = false) {
   } catch {
     updateCloudFallbackBanner(true);
     updateAuthUI();
+    syncCuratedBannerState();
     return false;
   }
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'watchlist-shell-v14';
+const CACHE_NAME = 'watchlist-shell-v15';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,25 +32,25 @@ const APP_SHELL = [
   './js/main.js'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      ))
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
@@ -72,15 +72,19 @@ self.addEventListener('fetch', event => {
   if (isFreshAsset) {
     event.respondWith(
       fetch(request)
-        .then(res => {
+        .then((res) => {
           if (res && res.ok && res.type === 'basic') {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put(request, clone));
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
           }
           return res;
         })
         .catch(() =>
-          caches.match(request).then(cached => cached || (request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+          caches
+            .match(request)
+            .then(
+              (cached) => cached || (request.mode === 'navigate' ? caches.match('./index.html') : undefined)
+            )
         )
     );
     return;
@@ -88,12 +92,12 @@ self.addEventListener('fetch', event => {
 
   // Stale-while-revalidate for static images & self-hosted fonts
   event.respondWith(
-    caches.match(request).then(cached => {
+    caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
-        .then(res => {
+        .then((res) => {
           if (res && res.ok && res.type === 'basic') {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put(request, clone));
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
           }
           return res;
         })
