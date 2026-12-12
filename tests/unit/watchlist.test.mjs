@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import {
+  CATEGORIES,
   parseRawTitleYear,
+  parseItemNote,
   validateAndSanitizeItem,
   validateAndSanitizePayload,
   mergeItem,
@@ -184,4 +187,72 @@ test('mapFirebaseError translates known error codes to friendly text', () => {
   assert.match(mapFirebaseError({ code: 'auth/email-already-in-use' }), /already exists/);
   assert.equal(mapFirebaseError({ code: 'auth/popup-closed-by-user' }), '');
   assert.match(mapFirebaseError({ code: 'unknown/code' }), /Something went wrong/);
+});
+
+test('parseItemNote extracts streaming platforms, unconfirmed flags, and notes', () => {
+  assert.deepEqual(parseItemNote('Watch on: Crunchyroll, Netflix'), {
+    platforms: ['Crunchyroll', 'Netflix'],
+    unconfirmed: false,
+    detail: '',
+    isCustomOnly: false
+  });
+  assert.deepEqual(parseItemNote('Watch on: Crunchyroll (confirm in app)'), {
+    platforms: ['Crunchyroll'],
+    unconfirmed: true,
+    detail: '',
+    isCustomOnly: false
+  });
+  assert.deepEqual(parseItemNote('Watch on: Prime Video · Leaving around 30 Dec'), {
+    platforms: ['Prime Video'],
+    unconfirmed: false,
+    detail: 'Leaving around 30 Dec',
+    isCustomOnly: false
+  });
+  assert.deepEqual(parseItemNote('Saw in IMAX'), {
+    platforms: [],
+    unconfirmed: false,
+    detail: 'Saw in IMAX',
+    isCustomOnly: true
+  });
+});
+
+test('filterAndSortItems filters by streaming platform and searches notes', () => {
+  const sample = [
+    {
+      id: '1',
+      c: 'movies',
+      t: 'The Truman Show',
+      y: '1998',
+      d: 0,
+      r: 0,
+      o: 1,
+      k: 33,
+      note: 'Watch on: Prime Video · Leaving around 30 Dec',
+      deleted: false
+    },
+    {
+      id: '2',
+      c: 'movies',
+      t: 'Zodiac',
+      y: '2007',
+      d: 0,
+      r: 0,
+      o: 2,
+      k: 23,
+      note: 'Watch on: Netflix',
+      deleted: false
+    }
+  ];
+  assert.equal(filterAndSortItems(sample, { view: 0, platform: 'Prime Video' }).length, 1);
+  assert.equal(filterAndSortItems(sample, { view: 0, query: 'leaving' }).length, 1);
+  assert.equal(filterAndSortItems(sample, { view: 0, query: 'netflix' })[0].t, 'Zodiac');
+});
+
+test('seed.json contains valid 99 To Watch and 67 Already Watched items (166 total)', () => {
+  const seed = JSON.parse(fs.readFileSync(new URL('../../data/seed.json', import.meta.url), 'utf8'));
+  const toWatchCount = CATEGORIES.reduce((sum, cat) => sum + (seed[cat.id] || []).length, 0);
+  const watchedCount = CATEGORIES.reduce((sum, cat) => sum + ((seed.watched || {})[cat.id] || []).length, 0);
+  assert.equal(toWatchCount, 99);
+  assert.equal(watchedCount, 67);
+  assert.equal(toWatchCount + watchedCount, 166);
 });

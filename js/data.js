@@ -29,7 +29,18 @@ export const WATCHED_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STORAGE_KEY = 'monish-watchlist-v1';
 export const THEME_KEY = 'monish-watchlist-v1-t';
 export const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
+export const EDITION_KEY = 'monish-watchlist-edition-20261212';
 export const LEGACY_GITHUB_SYNC_KEY = 'monish-watchlist-sync-v1';
+
+export const STREAMING_PLATFORMS = [
+  'Netflix',
+  'Prime Video',
+  'JioHotstar',
+  'Crunchyroll',
+  'SonyLIV',
+  'Apple TV+',
+  'MUBI'
+];
 
 // Set to your deployed Cloudflare Worker URL (see worker/README.md) to enable
 // automatic poster/metadata lookups for Movies, Movie Series, Web Series, and K-Dramas.
@@ -119,22 +130,54 @@ export function parseRawTitleYear(rawText) {
   return { title, year: validYear };
 }
 
-export function makeItem(categoryId, rawText, isWatched, rank = 0, nextOrder = 1) {
-  const { title, year } = parseRawTitleYear(rawText);
+export function makeItem(categoryId, rawEntry, isWatched, rank = 0, nextOrder = 1, opts = {}) {
+  const rawLine =
+    rawEntry && typeof rawEntry === 'object' ? String(rawEntry.line || rawEntry.title || '') : rawEntry;
+  const rawNote =
+    opts.note !== undefined ? opts.note : rawEntry && typeof rawEntry === 'object' ? rawEntry.note : '';
+  const { title, year } = parseRawTitleYear(rawLine);
+  const watched = isWatched ? 1 : 0;
+  const watchedAt = watched
+    ? opts.watchedAt !== undefined
+      ? sanitizeWatchedAt(opts.watchedAt)
+      : todayIsoDate()
+    : '';
   return {
     id: generateUuid(),
     c: categoryId,
     t: title,
     y: year,
-    d: isWatched ? 1 : 0,
+    d: watched,
     r: 0,
     o: nextOrder,
     k: rank || 0,
     u: 0,
-    note: '',
-    watchedAt: isWatched ? todayIsoDate() : '',
+    note: sanitizeNote(rawNote),
+    watchedAt,
     deleted: false
   };
+}
+
+export function parseItemNote(rawNote) {
+  const clean = sanitizeNote(rawNote);
+  if (!clean) {
+    return { platforms: [], unconfirmed: false, detail: '', isCustomOnly: false };
+  }
+  const match = clean.match(/^Watch on:\s*(.+)$/i);
+  if (!match) {
+    return { platforms: [], unconfirmed: false, detail: clean, isCustomOnly: true };
+  }
+  const body = match[1].trim();
+  const sepIdx = body.indexOf('·');
+  const platPartRaw = (sepIdx >= 0 ? body.slice(0, sepIdx) : body).trim();
+  const detail = sepIdx >= 0 ? body.slice(sepIdx + 1).trim() : '';
+  const unconfirmed = /\(confirm in app\)/i.test(platPartRaw);
+  const platClean = platPartRaw.replace(/\(confirm in app\)/gi, '').trim();
+  const platforms = platClean
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return { platforms, unconfirmed, detail, isCustomOnly: false };
 }
 
 export function sanitizeMeta(rawMeta) {
@@ -303,13 +346,30 @@ export function compareByYear(a, b, desc = true) {
   return sortByCuratedOrder(a, b);
 }
 
-export function filterAndSortItems(activeItems, { tab = 'all', view = 0, query = '', sort = 'o' } = {}) {
+export function filterAndSortItems(
+  activeItems,
+  { tab = 'all', view = 0, query = '', sort = 'o', platform = '' } = {}
+) {
   const q = String(query || '')
     .trim()
     .toLowerCase();
+  const pf = String(platform || '')
+    .trim()
+    .toLowerCase();
   let list = activeItems.filter((i) => !i.deleted && (tab === 'all' || i.c === tab) && i.d === view);
+  if (pf) {
+    list = list.filter((i) => {
+      const parsed = parseItemNote(i.note);
+      return parsed.platforms.some((p) => p.toLowerCase().includes(pf));
+    });
+  }
   if (q) {
-    list = list.filter((i) => i.t.toLowerCase().includes(q) || (i.y && i.y.toLowerCase().includes(q)));
+    list = list.filter(
+      (i) =>
+        i.t.toLowerCase().includes(q) ||
+        (i.y && i.y.toLowerCase().includes(q)) ||
+        (i.note && i.note.toLowerCase().includes(q))
+    );
   }
   return list.sort((a, b) => {
     if (sort === 'y-desc') return compareByYear(a, b, true);

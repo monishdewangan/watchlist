@@ -2,7 +2,7 @@
 // Your Watching Insights (Pure Inline SVG + Accessible Text Alternatives)
 // ============================================================================
 
-import { CATEGORIES } from './data.js';
+import { CATEGORIES, parseItemNote } from './data.js';
 import { state } from './state.js';
 import { el, openDialog } from './ui.js';
 
@@ -156,6 +156,27 @@ function renderTopGenres(activeItems) {
   return section;
 }
 
+function renderPlatformBreakdown(activeItems) {
+  const toWatch = activeItems.filter((i) => !i.d);
+  const counts = new Map();
+  toWatch.forEach((it) => {
+    const parsed = parseItemNote(it.note);
+    parsed.platforms.forEach((p) => {
+      const clean = p.replace(/\s*\(add-on\)/i, '').trim();
+      counts.set(clean, (counts.get(clean) || 0) + 1);
+    });
+  });
+  if (!counts.size) return null;
+
+  const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  const section = el('section', 'insights-section');
+  section.appendChild(el('h4', 'insights-heading', 'To Watch by streaming platform'));
+  const pills = el('div', 'sheet-genres');
+  sorted.forEach(([plat, c]) => pills.appendChild(el('span', 'meta-chip', `${plat} · ${c}`)));
+  section.appendChild(pills);
+  return section;
+}
+
 export function openInsightsDialog() {
   const container = document.getElementById('insightsBody');
   if (!container) return;
@@ -176,6 +197,8 @@ export function openInsightsDialog() {
   container.appendChild(renderCategoryRatings(watched));
   const genresSec = renderTopGenres(active);
   if (genresSec) container.appendChild(genresSec);
+  const platSec = renderPlatformBreakdown(active);
+  if (platSec) container.appendChild(platSec);
 
   openDialog('insightsDialog');
 }

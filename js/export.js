@@ -4,6 +4,7 @@
 
 import {
   CATEGORIES,
+  EDITION_KEY,
   getCategoryName,
   formatPossessiveName,
   normalizeTitleForCompare,
@@ -13,7 +14,7 @@ import {
 } from './data.js';
 import { state, runtime, nextTimestamp, syncOrderCursor, getOwnerDisplayName } from './state.js';
 import { el, showToast, openDialog, closeDialog } from './ui.js';
-import { save, seedStarterToWatch } from './storage.js';
+import { save, seedStarterToWatch, buildCuratedWatchlistItems } from './storage.js';
 import { render } from './render.js';
 
 export function formatReadableListText(items, ownerName, dateStr) {
@@ -57,7 +58,8 @@ export function formatReadableListText(items, ownerName, dateStr) {
           : item.k
             ? ` [Priority #${item.k}]`
             : '';
-        lines.push(`  ${idx + 1}. ${item.t}${yearPart}${extra}`);
+        const notePart = item.note ? ` [${item.note}]` : '';
+        lines.push(`  ${idx + 1}. ${item.t}${yearPart}${extra}${notePart}`);
       });
     });
     lines.push('');
@@ -277,6 +279,11 @@ export function confirmImport(mode) {
 
     syncOrderCursor();
     save(true, addedIds);
+    try {
+      localStorage.setItem(EDITION_KEY, '1');
+    } catch {}
+    const updateBanner = document.getElementById('curatedUpdateBanner');
+    if (updateBanner) updateBanner.hidden = true;
     render();
     closeDialog('importPreviewDialog');
     closeDialog('backupDialog');
@@ -287,6 +294,11 @@ export function confirmImport(mode) {
   } else {
     const changedIds = replaceAllItemsWithTombstones(checked.items);
     save(true, changedIds);
+    try {
+      localStorage.setItem(EDITION_KEY, '1');
+    } catch {}
+    const updateBanner = document.getElementById('curatedUpdateBanner');
+    if (updateBanner) updateBanner.hidden = true;
     render();
     closeDialog('importPreviewDialog');
     closeDialog('backupDialog');
@@ -294,6 +306,17 @@ export function confirmImport(mode) {
     showToast(`Replaced list with ${validActiveIncoming.length} titles${extra}`, () =>
       restoreItemsSnapshot(prevSnapshot, 'Undid list replace')
     );
+  }
+}
+
+export function previewCuratedUpdate() {
+  const { items } = buildCuratedWatchlistItems(true);
+  const checked = validateAndSanitizePayload({
+    ownerName: 'Monish',
+    items
+  });
+  if (checked.valid) {
+    openImportPreviewDialog(checked);
   }
 }
 

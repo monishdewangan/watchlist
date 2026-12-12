@@ -40,6 +40,8 @@ export const runtime = {
   highlightItemId: '',
   highlightTimer: null,
   visibleLimit: PAGE_SIZE,
+  platformFilter: '',
+  curatedUpdatePrompt: false,
   searchDebounceTimer: null,
   matchTargetItemId: '',
   lastDialogOpener: null,

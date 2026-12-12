@@ -1,6 +1,6 @@
 {
   "name": "watchlist",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "Zero-build static watchlist web app with modular ES architecture, WCAG 2.2 AA accessibility, PWA offline support, and per-item Firebase Firestore sync.",

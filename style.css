@@ -2659,7 +2659,7 @@ dialog.sheet[open] {
   }
 
   .btn-compact {
-    min-height: 38px;
+    min-height: 44px;
   }
 
   .btn-icon {
@@ -3471,18 +3471,66 @@ select {
   }
 }
 
-/* Toolbar: search on its own row, then sort + layout toggle sharing the next one */
+/* Toolbar: search on its own row, then platform/sort + layout toggle sharing cleanly */
 @media (max-width: 767px) {
   .tools-right {
     flex: 1 1 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 8px;
   }
 
   .tools-right select {
-    flex: 1 1 auto;
+    flex: 1 1 130px;
+    min-width: 0;
     max-width: none;
     padding: 8px 34px 8px 12px;
   }
+}
+
+/* Streaming platform chips & release/expiry alerts */
+.meta-platforms {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.meta-platform {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.meta-note-alert {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent-link);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.meta-chip-platform {
+  color: var(--text-strong);
+  border-color: var(--border-strong);
+}
+
+.meta-chip-note {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent-link);
 }
 
 /* Motion: press feedback only; nothing animates on load */

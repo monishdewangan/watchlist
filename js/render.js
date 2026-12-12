@@ -2,7 +2,7 @@
 // Watchlist Rendering with Keyed Card Reconciliation & Incremental Pagination
 // ============================================================================
 
-import { CATEGORIES, PAGE_SIZE, getCategoryName, filterAndSortItems } from './data.js';
+import { CATEGORIES, PAGE_SIZE, getCategoryName, filterAndSortItems, parseItemNote } from './data.js';
 import { state, cloudSync, runtime } from './state.js';
 import { el, svgIcon } from './ui.js';
 import { save } from './storage.js';
@@ -213,9 +213,36 @@ export function renderCard(item, index = 0) {
     }
     metaLine.appendChild(el('span', 'meta-quiet-text', quietParts.join(' · ')));
   }
-  if (item.note) {
+  const parsedNote = parseItemNote(item.note);
+  if (parsedNote.platforms.length) {
     if (metaLine.childNodes.length) metaLine.appendChild(el('span', 'meta-sep', '·'));
-    metaLine.appendChild(el('span', 'meta-note-flag', 'Note'));
+    const maxPlats = state.viewMode === 'list' ? 2 : 1;
+    const platWrap = el('span', 'meta-platforms');
+    const shown = parsedNote.platforms.slice(0, maxPlats);
+    const labelText =
+      shown.join(', ') +
+      (parsedNote.platforms.length > maxPlats ? ` +${parsedNote.platforms.length - maxPlats}` : '') +
+      (parsedNote.unconfirmed ? ' †' : '');
+    const chip = el('span', 'meta-platform', labelText);
+    if (parsedNote.unconfirmed) {
+      chip.title = `${parsedNote.platforms.join(', ')} — verify current availability in app`;
+    } else if (parsedNote.platforms.length > maxPlats) {
+      chip.title = parsedNote.platforms.join(', ');
+    }
+    platWrap.appendChild(chip);
+    metaLine.appendChild(platWrap);
+  }
+  if (parsedNote.detail) {
+    if (metaLine.childNodes.length) metaLine.appendChild(el('span', 'meta-sep', '·'));
+    if (parsedNote.isCustomOnly) {
+      const noteFlag = el('span', 'meta-note-flag', 'Note');
+      noteFlag.title = parsedNote.detail;
+      metaLine.appendChild(noteFlag);
+    } else {
+      const noteAlert = el('span', 'meta-note-alert', state.viewMode === 'list' ? parsedNote.detail : 'Note');
+      noteAlert.title = parsedNote.detail;
+      metaLine.appendChild(noteAlert);
+    }
   }
 
   body.append(titleRow);
@@ -286,25 +313,31 @@ function cardSignature(item) {
     ? `${item.meta.poster || ''}|${item.meta.score || 0}|${item.meta.runtime || ''}|${item.meta.overview || ''}|${item.meta.failed ? 1 : 0}`
     : '';
   const rankKey = state.tab !== 'all' && state.sort === 'o' && item.k > 0 && item.k <= 10 ? item.k : 0;
-  return `${item.c}|${item.t}|${item.y}|${item.d}|${item.r}|${Boolean(item.note)}|${item.watchedAt || ''}|${rankKey}|${state.viewMode}|${state.tab === 'all'}|${runtime.highlightItemId === item.id}|${m}`;
+  return `${item.c}|${item.t}|${item.y}|${item.d}|${item.r}|${item.note || ''}|${item.watchedAt || ''}|${rankKey}|${state.viewMode}|${state.tab === 'all'}|${runtime.highlightItemId === item.id}|${m}`;
 }
 
-function buildEmptyState(q, activeItems) {
+function buildEmptyState(q, activeItems, platformFilter = '') {
   const empty = el('div', 'empty');
-  empty.appendChild(svgIcon(q ? 'ic-search' : 'ic-film', 'icon empty-icon'));
+  empty.appendChild(svgIcon(q || platformFilter ? 'ic-search' : 'ic-film', 'icon empty-icon'));
 
-  if (q) {
+  if (q || platformFilter) {
     empty.appendChild(el('h2', '', 'No matching titles here'));
-    empty.appendChild(
-      el(
-        'p',
-        '',
-        `Nothing in ${getCategoryName(state.tab)} (${state.view ? 'Already Watched' : 'To Watch'}) matched “${q}”.`
-      )
-    );
-    const altMatches = activeItems.filter(
-      (i) => i.t.toLowerCase().includes(q) || (i.y && i.y.toLowerCase().includes(q))
-    );
+    const scopeLabel = `${getCategoryName(state.tab)} (${state.view ? 'Already Watched' : 'To Watch'})`;
+    const filterDesc = platformFilter
+      ? q
+        ? `Nothing on ${platformFilter} in ${scopeLabel} matched “${q}”.`
+        : `No titles on ${platformFilter} in ${scopeLabel}.`
+      : `Nothing in ${scopeLabel} matched “${q}”.`;
+    empty.appendChild(el('p', '', filterDesc));
+    const altMatches =
+      q && !platformFilter
+        ? activeItems.filter(
+            (i) =>
+              i.t.toLowerCase().includes(q) ||
+              (i.y && i.y.toLowerCase().includes(q)) ||
+              (i.note && i.note.toLowerCase().includes(q))
+          )
+        : [];
     if (altMatches.length > 0) {
       const firstMatch = altMatches[0];
       const targetTab = altMatches.some((m) => m.c !== state.tab) ? 'all' : state.tab;
@@ -327,7 +360,11 @@ function buildEmptyState(q, activeItems) {
       hintBox.append(msg, jumpBtn);
       empty.appendChild(hintBox);
     } else {
-      const clearBtn = el('button', 'btn btn-primary', 'Clear search');
+      const clearBtn = el(
+        'button',
+        'btn btn-primary',
+        platformFilter && !q ? 'Clear platform filter' : 'Clear search'
+      );
       clearBtn.type = 'button';
       clearBtn.dataset.action = 'clear-search';
       empty.appendChild(clearBtn);
@@ -464,11 +501,18 @@ export function render() {
     save(false);
   }
 
+  const platformSelect = document.getElementById('platformFilter');
+  const platformVal = platformSelect ? platformSelect.value : runtime.platformFilter || '';
+  if (runtime.platformFilter !== platformVal) {
+    runtime.platformFilter = platformVal;
+  }
+
   const list = filterAndSortItems(activeItems, {
     tab: state.tab,
     view: state.view,
     query: q,
-    sort: sortVal
+    sort: sortVal,
+    platform: platformVal
   });
 
   const listEl = document.getElementById('itemsList');
@@ -483,7 +527,7 @@ export function render() {
   if (!list.length) {
     cardCache.clear();
     listEl.textContent = '';
-    listEl.appendChild(buildEmptyState(q, activeItems));
+    listEl.appendChild(buildEmptyState(q, activeItems, platformVal));
     return;
   }
 

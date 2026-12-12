@@ -560,6 +560,22 @@
           </div>
         </section>
 
+        <!-- Returning User Curated List Update Notice -->
+        <section class="verify-banner" id="curatedUpdateBanner" aria-label="Watchlist update notice" hidden>
+          <div class="verify-banner-text">
+            <strong>Updated Dec 2026 watchlist available (67 watched, 99 to watch)</strong>
+            <span>Preview &amp; apply to sync your saved list with streaming platforms and notes.</span>
+          </div>
+          <div class="verify-banner-actions">
+            <button type="button" class="btn btn-compact" data-action="dismiss-curated-update">
+              Dismiss
+            </button>
+            <button type="button" class="btn btn-compact btn-primary" data-action="load-curated-watchlist">
+              Preview &amp; Apply
+            </button>
+          </div>
+        </section>
+
         <!-- Sticky Category Chips + Persistent Toolbar -->
         <div class="sticky-controls">
           <nav class="categories" id="categoriesBar" aria-label="Categories"></nav>
@@ -597,7 +613,7 @@
               <input
                 type="search"
                 id="searchInput"
-                placeholder="Search titles or year… ( / )"
+                placeholder="Search title, year, or platform… ( / )"
                 aria-label="Search watchlist"
                 autocomplete="off"
               />
@@ -614,6 +630,17 @@
             </div>
 
             <div class="tools-right">
+              <select id="platformFilter" aria-label="Filter by streaming platform">
+                <option value="">All platforms</option>
+                <option value="Netflix">Netflix</option>
+                <option value="Prime Video">Prime Video</option>
+                <option value="JioHotstar">JioHotstar</option>
+                <option value="Crunchyroll">Crunchyroll</option>
+                <option value="SonyLIV">SonyLIV</option>
+                <option value="Apple TV+">Apple TV+</option>
+                <option value="MUBI">MUBI</option>
+              </select>
+
               <select id="sortSelect" aria-label="Sort titles">
                 <option value="o">Curated order</option>
                 <option value="y-desc">Year (newest)</option>
@@ -1121,7 +1148,7 @@
               data-choice="starter"
             >
               <svg class="icon" aria-hidden="true"><use href="#ic-star" /></svg>
-              <span>Start with Curated 40-Title Shortlist</span>
+              <span>Start with Curated 150+ To-Watch List</span>
             </button>
             <button type="button" class="btn" data-action="onboard-pick-list" data-choice="empty">
               <svg class="icon" aria-hidden="true"><use href="#ic-plus" /></svg>
@@ -1205,6 +1232,10 @@
           <button type="button" class="btn" data-action="trigger-import">
             <svg class="icon" aria-hidden="true"><use href="#ic-upload" /></svg>
             <span>Import JSON Backup</span>
+          </button>
+          <button type="button" class="btn" data-action="load-curated-watchlist">
+            <svg class="icon" aria-hidden="true"><use href="#ic-refresh" /></svg>
+            <span>Load Dec 2026 Watchlist (166 titles)</span>
           </button>
           <input type="file" id="fileInput" accept=".json" hidden />
         </div>

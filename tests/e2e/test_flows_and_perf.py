@@ -44,9 +44,13 @@ def main():
         page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector("#itemsList .card", timeout=6000)
 
-        # Starter-only seed (0 watched)
+        # Curated default (67 watched / 166 total) + platform filter
         pt = page.inner_text("#progressText")
-        assert pt.startswith("0 / ") and "watched" in pt
+        assert pt.startswith("67 / 166") and "40%" in pt
+        page.select_option("#platformFilter", "Prime Video")
+        assert page.locator(".card").count() >= 10
+        assert "Leaving around 30 Dec" in page.locator(".card", has_text="The Truman Show").inner_text()
+        page.select_option("#platformFilter", "")
 
         # Rating sort hidden in To Watch + blank years sort last
         r_opt = page.locator("#sortSelect option[value='r-desc']")
@@ -70,12 +74,13 @@ def main():
         page.wait_for_selector(".card-title:has-text('Prompted Title')", timeout=3000)
         assert page.locator(".card-title", has_text="Prompted Title").count() == 1
 
-        page.fill("#addInput", "pulp-fiction!!")
+        page.fill("#addInput", "fight-club!!")
         page.select_option("#addCategorySelect", "anime")
         page.click("#addBtn")
         page.wait_for_selector("#duplicateDialog[open]", timeout=3000)
         page.click("[data-action='open-existing-duplicate']")
-        assert page.locator(".card.is-highlight", has_text="Pulp Fiction").count() == 1
+        assert page.locator(".card.is-highlight", has_text="Fight Club").count() == 1
+        page.click("#viewToWatch")
 
         page.fill("#addInput", "x" * 170)
         assert len(page.input_value("#addInput")) == 160
@@ -174,7 +179,7 @@ def main():
         # Import preview (Merge / Replace + Undo)
         backup = {
             "items": [
-                {"id": "11111111-1111-4111-8111-111111111111", "c": "movies", "t": "Pulp Fiction", "y": "1994", "d": 0, "r": 0},
+                {"id": "11111111-1111-4111-8111-111111111111", "c": "movies", "t": "Fight Club", "y": "1999", "d": 0, "r": 0},
                 {"id": "22222222-2222-4222-8222-222222222222", "c": "movies", "t": "Preview Imported Movie", "y": "2024", "d": 0, "r": 0},
                 {"id": "bad", "c": "badcat", "t": "Invalid", "y": "2024", "d": 0, "r": 0}
             ]
@@ -200,7 +205,7 @@ def main():
         page.click(".cat-btn[data-tab='all']")
         page.evaluate("""() => {
           const store = JSON.parse(localStorage.getItem('monish-watchlist-v1'));
-          for (let i = 0; i < 270; i++) {
+          for (let i = 0; i < 200; i++) {
             store.items.push({
               id: crypto.randomUUID(), c: 'movies', t: `Bulk ${i}`, y: '2024',
               d: 0, r: 0, o: 1000 + i, k: 0, u: Date.now(), deleted: false

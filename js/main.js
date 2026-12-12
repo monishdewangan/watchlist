@@ -6,9 +6,11 @@ import {
   CATEGORIES,
   ALLOWED_CATEGORY_IDS,
   ALLOWED_VIEW_MODES,
+  EDITION_KEY,
   PAGE_SIZE,
   loadSeedData,
   makeItem,
+  parseItemNote,
   getCategoryName,
   sanitizeTitle,
   sanitizeNote,
@@ -75,6 +77,7 @@ import {
   exportData,
   confirmImport,
   importData,
+  previewCuratedUpdate,
   resetToDefaults
 } from './export.js';
 
@@ -345,6 +348,17 @@ function renderDetailSheet(itemId) {
   if (metaObj && metaObj.score > 0) metaParts.push(`★ ${metaObj.score}/10`);
   info.appendChild(el('p', 'sheet-meta', metaParts.join(' · ')));
 
+  const parsedNote = parseItemNote(item.note);
+  if (parsedNote.platforms.length || parsedNote.detail) {
+    const noteWrap = el('div', 'sheet-genres');
+    parsedNote.platforms.forEach((p) => {
+      noteWrap.appendChild(el('span', 'meta-chip meta-chip-platform', parsedNote.unconfirmed ? `${p} †` : p));
+    });
+    if (parsedNote.detail) {
+      noteWrap.appendChild(el('span', 'meta-chip meta-chip-note', parsedNote.detail));
+    }
+    info.appendChild(noteWrap);
+  }
   if (metaObj && Array.isArray(metaObj.genres) && metaObj.genres.length) {
     const genresRow = el('div', 'sheet-genres');
     metaObj.genres.forEach((g) => genresRow.appendChild(el('span', 'meta-chip', g)));
@@ -673,6 +687,9 @@ function deleteItem(id) {
 function clearSearch() {
   const input = document.getElementById('searchInput');
   input.value = '';
+  const pf = document.getElementById('platformFilter');
+  if (pf) pf.value = '';
+  runtime.platformFilter = '';
   render();
   input.focus();
 }
@@ -799,6 +816,17 @@ function handleActionClick(e) {
     case 'reset-defaults':
       resetToDefaults();
       break;
+    case 'load-curated-watchlist':
+      previewCuratedUpdate();
+      break;
+    case 'dismiss-curated-update': {
+      try {
+        localStorage.setItem(EDITION_KEY, '1');
+      } catch {}
+      const banner = document.getElementById('curatedUpdateBanner');
+      if (banner) banner.hidden = true;
+      break;
+    }
     case 'open-auth':
       openAuthOrAccount();
       break;
@@ -1020,6 +1048,14 @@ function bindEvents() {
     runtime.visibleLimit = PAGE_SIZE;
     render();
   });
+  const platformFilterEl = document.getElementById('platformFilter');
+  if (platformFilterEl) {
+    platformFilterEl.addEventListener('change', () => {
+      runtime.platformFilter = platformFilterEl.value;
+      runtime.visibleLimit = PAGE_SIZE;
+      render();
+    });
+  }
   const addInputEl = document.getElementById('addInput');
   addInputEl.addEventListener('input', updateAddCharCount);
   addInputEl.addEventListener('keydown', (e) => {
@@ -1343,6 +1379,10 @@ async function boot() {
   syncAddControlsToViewAndTab();
   updateAppBranding();
   render();
+  if (runtime.curatedUpdatePrompt) {
+    const updateBanner = document.getElementById('curatedUpdateBanner');
+    if (updateBanner) updateBanner.hidden = false;
+  }
   bindEvents();
   try {
     const deepId = new URL(window.location.href).searchParams.get('item');

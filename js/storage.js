@@ -6,6 +6,7 @@ import {
   CATEGORIES,
   STORAGE_KEY,
   MIGRATION_KEY,
+  EDITION_KEY,
   LEGACY_GITHUB_SYNC_KEY,
   makeItem,
   validateAndSanitizePayload
@@ -58,19 +59,44 @@ export function savePendingQueue() {
   } catch {}
 }
 
-export function seedStarterToWatch() {
-  const ts = nextTimestamp();
-  state.items = [];
-  runtime.orderCursor = 1;
+export function buildCuratedWatchlistItems(includeWatched = true, ts = nextTimestamp()) {
+  const built = [];
+  let cursor = 1;
+  if (includeWatched && runtime.seedData.watched && typeof runtime.seedData.watched === 'object') {
+    CATEGORIES.forEach((cat) => {
+      const watchedList = runtime.seedData.watched[cat.id];
+      if (!Array.isArray(watchedList)) return;
+      watchedList.forEach((entry, idx) => {
+        const item = makeItem(cat.id, entry, 1, idx + 1, cursor++, { watchedAt: '' });
+        item.u = ts;
+        built.push(item);
+      });
+    });
+  }
   CATEGORIES.forEach((cat) => {
     const list = runtime.seedData[cat.id];
     if (!Array.isArray(list)) return;
-    list.forEach((line, idx) => {
-      const item = makeItem(cat.id, line, 0, idx + 1, allocateOrder());
+    list.forEach((entry, idx) => {
+      const item = makeItem(cat.id, entry, 0, idx + 1, cursor++);
       item.u = ts;
-      state.items.push(item);
+      built.push(item);
     });
   });
+  return { items: built, nextCursor: cursor };
+}
+
+export function seedStarterToWatch() {
+  const ts = nextTimestamp();
+  const { items, nextCursor } = buildCuratedWatchlistItems(false, ts);
+  state.items = items;
+  runtime.orderCursor = nextCursor;
+}
+
+export function seedDefaultWatchlist() {
+  const ts = nextTimestamp();
+  const { items, nextCursor } = buildCuratedWatchlistItems(true, ts);
+  state.items = items;
+  runtime.orderCursor = nextCursor;
 }
 
 export function save(markDirty = true, changedIds = [], rootChanged = false) {
@@ -111,19 +137,24 @@ export function load(storageKey = STORAGE_KEY, allowSeed = true) {
 
         if (checked.repairedCount > 0) save(false);
 
-        if (storageKey === STORAGE_KEY && !hasMigrated) {
-          const watchedItems = state.items.filter((i) => i.d === 1);
-          const newToWatchItems = [];
-          CATEGORIES.forEach((cat) => {
-            const list = runtime.seedData[cat.id];
-            if (!Array.isArray(list)) return;
-            list.forEach((line, idx) => {
-              newToWatchItems.push(makeItem(cat.id, line, 0, idx + 1, allocateOrder()));
+        if (storageKey === STORAGE_KEY) {
+          if (!hasMigrated) {
+            const watchedItems = state.items.filter((i) => i.d === 1);
+            const newToWatchItems = [];
+            CATEGORIES.forEach((cat) => {
+              const list = runtime.seedData[cat.id];
+              if (!Array.isArray(list)) return;
+              list.forEach((entry, idx) => {
+                newToWatchItems.push(makeItem(cat.id, entry, 0, idx + 1, allocateOrder()));
+              });
             });
-          });
-          state.items = [...watchedItems, ...newToWatchItems];
-          save(false);
-          localStorage.setItem(MIGRATION_KEY, 'true');
+            state.items = [...watchedItems, ...newToWatchItems];
+            save(false);
+            localStorage.setItem(MIGRATION_KEY, 'true');
+            localStorage.setItem(EDITION_KEY, '1');
+          } else if (!localStorage.getItem(EDITION_KEY)) {
+            runtime.curatedUpdatePrompt = true;
+          }
         }
         return true;
       }
@@ -131,10 +162,11 @@ export function load(storageKey = STORAGE_KEY, allowSeed = true) {
   } catch {}
 
   if (!allowSeed) return false;
-  seedStarterToWatch();
+  seedDefaultWatchlist();
   save(false);
   try {
     localStorage.setItem(MIGRATION_KEY, 'true');
+    localStorage.setItem(EDITION_KEY, '1');
   } catch {}
   return true;
 }
