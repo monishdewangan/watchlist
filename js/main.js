@@ -6,7 +6,6 @@ import {
   CATEGORIES,
   ALLOWED_CATEGORY_IDS,
   ALLOWED_VIEW_MODES,
-  EDITION_KEY,
   PAGE_SIZE,
   loadSeedData,
   makeItem,
@@ -36,7 +35,7 @@ import {
   syncAddControlsToViewAndTab,
   updateAddCharCount
 } from './ui.js';
-import { save, load, purgeLegacyGitHubSync } from './storage.js';
+import { save, load, purgeLegacyGitHubSync, syncCuratedBannerState, activeEditionKey } from './storage.js';
 import {
   isAnimeCat,
   setMetaSyncHook,
@@ -818,6 +817,7 @@ function handleActionClick(e) {
       resetToDefaults();
       break;
     case 'load-curated-watchlist':
+      closeDialog('curatedUpdateDialog');
       previewCuratedUpdate();
       break;
     case 'apply-curated-watchlist':
@@ -825,10 +825,11 @@ function handleActionClick(e) {
       break;
     case 'dismiss-curated-update': {
       try {
-        localStorage.setItem(EDITION_KEY, '1');
+        localStorage.setItem(activeEditionKey(), '1');
       } catch {}
       const banner = document.getElementById('curatedUpdateBanner');
       if (banner) banner.hidden = true;
+      closeDialog('curatedUpdateDialog');
       break;
     }
     case 'open-auth':
@@ -1125,7 +1126,8 @@ function bindEvents() {
     'detailSheet',
     'surpriseDialog',
     'shortcutsDialog',
-    'insightsDialog'
+    'insightsDialog',
+    'curatedUpdateDialog'
   ].forEach((id) => {
     const dlg = document.getElementById(id);
     if (dlg) {
@@ -1383,10 +1385,7 @@ async function boot() {
   syncAddControlsToViewAndTab();
   updateAppBranding();
   render();
-  if (runtime.curatedUpdatePrompt) {
-    const updateBanner = document.getElementById('curatedUpdateBanner');
-    if (updateBanner) updateBanner.hidden = false;
-  }
+  syncCuratedBannerState();
   bindEvents();
   try {
     const deepId = new URL(window.location.href).searchParams.get('item');

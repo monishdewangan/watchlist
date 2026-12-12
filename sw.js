@@ -1,4 +1,4 @@
-const CACHE_NAME = 'watchlist-shell-v13';
+const CACHE_NAME = 'watchlist-shell-v14';
 const APP_SHELL = [
   './',
   './index.html',
@@ -61,21 +61,32 @@ self.addEventListener('fetch', event => {
   }
   if (url.pathname.startsWith('/__')) return;
 
-  // Network-first for HTML navigation & app shell updates, with offline cache fallback
-  if (request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // Network-first for HTML, JS, CSS, JSON, and manifest so updates land immediately when online
+  const isFreshAsset =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.json') ||
+    url.pathname.endsWith('.webmanifest');
+  if (isFreshAsset) {
     event.respondWith(
       fetch(request)
         .then(res => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(request, clone));
+          if (res && res.ok && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put(request, clone));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() =>
+          caches.match(request).then(cached => cached || (request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+        )
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets & ES modules
+  // Stale-while-revalidate for static images & self-hosted fonts
   event.respondWith(
     caches.match(request).then(cached => {
       const networkFetch = fetch(request)

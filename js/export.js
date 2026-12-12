@@ -4,7 +4,6 @@
 
 import {
   CATEGORIES,
-  EDITION_KEY,
   getCategoryName,
   formatPossessiveName,
   normalizeTitleForCompare,
@@ -14,7 +13,7 @@ import {
 } from './data.js';
 import { state, runtime, nextTimestamp, syncOrderCursor, getOwnerDisplayName } from './state.js';
 import { el, showToast, openDialog, closeDialog } from './ui.js';
-import { save, seedStarterToWatch, buildCuratedWatchlistItems } from './storage.js';
+import { save, seedStarterToWatch, buildCuratedWatchlistItems, activeEditionKey } from './storage.js';
 import { render } from './render.js';
 
 export function formatReadableListText(items, ownerName, dateStr) {
@@ -280,7 +279,7 @@ export function confirmImport(mode) {
     syncOrderCursor();
     save(true, addedIds);
     try {
-      localStorage.setItem(EDITION_KEY, '1');
+      localStorage.setItem(activeEditionKey(), '1');
     } catch {}
     const updateBanner = document.getElementById('curatedUpdateBanner');
     if (updateBanner) updateBanner.hidden = true;
@@ -295,7 +294,7 @@ export function confirmImport(mode) {
     const changedIds = replaceAllItemsWithTombstones(checked.items);
     save(true, changedIds);
     try {
-      localStorage.setItem(EDITION_KEY, '1');
+      localStorage.setItem(activeEditionKey(), '1');
     } catch {}
     const updateBanner = document.getElementById('curatedUpdateBanner');
     if (updateBanner) updateBanner.hidden = true;
@@ -332,12 +331,13 @@ export function applyCuratedWatchlistNow() {
   const changedIds = replaceAllItemsWithTombstones(mergedItems);
   save(true, changedIds);
   try {
-    localStorage.setItem(EDITION_KEY, '1');
+    localStorage.setItem(activeEditionKey(), '1');
   } catch {}
   const updateBanner = document.getElementById('curatedUpdateBanner');
   if (updateBanner) updateBanner.hidden = true;
   closeDialog('importPreviewDialog');
   closeDialog('backupDialog');
+  closeDialog('curatedUpdateDialog');
   render();
   showToast('Applied Dec 2026 watchlist (67 watched, 99 to watch)', () =>
     restoreItemsSnapshot(prevSnapshot, 'Restored previous list')

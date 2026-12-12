@@ -7,7 +7,7 @@
 - Updated default watchlist data (`data/seed.json`) to the full 166-title Dec 2026 catalog: **67 Already Watched** and **99 To Watch** (`40%` complete) with streaming availability (`Netflix`, `Prime Video`, `JioHotstar`, `Crunchyroll`, `SonyLIV`, `Apple TV+`, `MUBI`), `†` verification tooltips, and release/expiry alerts.
 - Added `#platformFilter` in the toolbar plus search matching across titles, years, and platform/notes; rendered accessible streaming badges and alerts cleanly on cards, Detail sheets, `.txt` exports, and **Your watching** Insights.
 - Added non-destructive **"Preview & Apply"** curated update banner for returning browsers and **"Load Dec 2026 Watchlist (166 titles)"** in Backup & Export (syncs via Import Preview / Merge or Replace with Undo + Firestore tombstones), while preserving starter-only `To Watch` onboarding and reset options.
-- Bumped service-worker cache to `watchlist-shell-v12`.
+- Bumped service-worker cache to `watchlist-shell-v14` with network-first updates for HTML/CSS/JS/JSON and added a focused 1-click update modal for returning browsers/cloud accounts.
 
 ## [2.1.1] — 2026-12-11
 

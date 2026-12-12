@@ -29,7 +29,7 @@ export const WATCHED_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STORAGE_KEY = 'monish-watchlist-v1';
 export const THEME_KEY = 'monish-watchlist-v1-t';
 export const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
-export const EDITION_KEY = 'monish-watchlist-edition-20261212-apply';
+export const EDITION_KEY = 'monish-watchlist-edition-20261212-v3';
 export const LEGACY_GITHUB_SYNC_KEY = 'monish-watchlist-sync-v1';
 
 export const STREAMING_PLATFORMS = [

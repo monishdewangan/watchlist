@@ -1602,6 +1602,40 @@
       </div>
     </dialog>
 
+    <!-- One-Time Dec 2026 Watchlist Sync Modal (Returning Users / Cloud Accounts) -->
+    <dialog id="curatedUpdateDialog" class="dialog" aria-labelledby="curatedUpdateModalTitle">
+      <div class="dialog-content">
+        <div class="dialog-header">
+          <h3 id="curatedUpdateModalTitle">
+            <svg class="icon" aria-hidden="true"><use href="#ic-refresh" /></svg>
+            <span>Updated Dec 2026 Watchlist Ready</span>
+          </h3>
+          <button
+            type="button"
+            class="dialog-close"
+            data-action="close-dialog"
+            data-dialog="curatedUpdateDialog"
+            aria-label="Close dialog"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#ic-x" /></svg>
+          </button>
+        </div>
+        <p class="dialog-desc">
+          Your saved list still holds older entries. Apply the updated
+          <strong>166-title watchlist</strong> (<strong>67 Already Watched</strong> including
+          <em>Crash Landing on You</em>, <em>It’s Okay to Not Be Okay</em>, and <em>Squid Game</em>, plus
+          <strong>99 To Watch</strong> with streaming platforms and alerts).
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-primary" data-action="apply-curated-watchlist">
+            Apply 166-Title Watchlist Now
+          </button>
+          <button type="button" class="btn" data-action="load-curated-watchlist">Preview Differences</button>
+          <button type="button" class="btn" data-action="dismiss-curated-update">Keep My Current List</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Shared Accessible Card Overflow Menu -->
     <div id="cardMenu" class="card-menu" role="menu" aria-label="Title actions" hidden>
       <button type="button" class="menu-item" id="cardMenuDetails" role="menuitem" data-action="open-detail">

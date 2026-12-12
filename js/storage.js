@@ -12,8 +12,10 @@ import {
   validateAndSanitizePayload
 } from './data.js';
 import { state, cloudSync, runtime, nextTimestamp, allocateOrder, syncOrderCursor } from './state.js';
+import { openDialog } from './ui.js';
 
 let syncSaveHook = null;
+let curatedDialogShown = false;
 
 export function setSyncSaveHook(fn) {
   syncSaveHook = fn;
@@ -117,11 +119,16 @@ export function save(markDirty = true, changedIds = [], rootChanged = false) {
   }
 }
 
+export function activeEditionKey() {
+  return runtime.currentUser ? `${EDITION_KEY}-${runtime.currentUser.uid}` : EDITION_KEY;
+}
+
 export function syncCuratedBannerState() {
   const banner = document.getElementById('curatedUpdateBanner');
   if (!banner) return;
+  const edKey = activeEditionKey();
   try {
-    if (localStorage.getItem(EDITION_KEY)) {
+    if (localStorage.getItem(edKey)) {
       banner.hidden = true;
       return;
     }
@@ -129,15 +136,27 @@ export function syncCuratedBannerState() {
   const active = state.items.filter((i) => !i.deleted);
   const watched = active.filter((i) => i.d === 1);
   const kdramaWatched = watched.filter((i) => i.c === 'kdrama').length;
-  const alreadyCurated = active.length === 166 && watched.length === 67 && kdramaWatched >= 3;
+  const alreadyCurated = active.length >= 166 && watched.length >= 67 && kdramaWatched >= 3;
   if (alreadyCurated) {
     try {
-      localStorage.setItem(EDITION_KEY, '1');
+      localStorage.setItem(edKey, '1');
     } catch {}
     banner.hidden = true;
     return;
   }
   banner.hidden = Boolean(!runtime.curatedUpdatePrompt && !runtime.currentUser);
+  const shouldOpenModal =
+    !banner.hidden &&
+    !curatedDialogShown &&
+    active.length >= 50 &&
+    (runtime.curatedUpdatePrompt || kdramaWatched < 3 || watched.length < 67);
+  if (shouldOpenModal) {
+    const dlg = document.getElementById('curatedUpdateDialog');
+    if (dlg && !dlg.open) {
+      curatedDialogShown = true;
+      openDialog('curatedUpdateDialog');
+    }
+  }
 }
 
 export function load(storageKey = STORAGE_KEY, allowSeed = true) {
