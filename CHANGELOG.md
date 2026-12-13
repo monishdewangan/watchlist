@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.0] — 2026-12-13
+
+### Updated Catalog & Streaming Filters
+
+- Re-ranked all 99 To Watch titles across every category (`#1` strongest recommendation downward) alongside the 67 Already Watched titles (`166` total, `40%` complete).
+- Refreshed Anime Movies (`Tokyo Godfathers`, `The First Slam Dunk`, `Akira`, `Perfect Blue`, `Ghost in the Shell`, `Wolf Children`), Movies (`The Silence of the Lambs`, `Reservoir Dogs`, `12 Angry Men` at `#1`), Web Series (`True Detective, Season 1`), and K-Dramas (`Beyond Evil`, `My Mister` at `#1`).
+- Updated streaming platforms (`Netflix`, `Prime Video`, `JioHotstar`, `SonyLIV`, `Apple TV`, `MUBI`, `Lionsgate Play`, `MGM+ add-on`, `Movie Sphere+`, `aha`) and date deadlines (`Dune` before Dec 18, `Knives Out` before Dec 27, `The Truman Show` before Dec 30).
+- Updated signature detection (`EDITION_KEY` v4) so returning browsers & signed-in accounts on older lists get the 1-click update prompt once, and bumped `sw.js` to `watchlist-shell-v16`.
+
 ## [2.2.0] — 2026-12-12
 
 ### Curated List & Streaming Features

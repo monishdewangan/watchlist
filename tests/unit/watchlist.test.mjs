@@ -256,4 +256,8 @@ test('seed.json contains valid 99 To Watch and 67 Already Watched items (166 tot
   assert.equal(toWatchCount, 99);
   assert.equal(watchedCount, 67);
   assert.equal(toWatchCount + watchedCount, 166);
+  assert.equal(seed.movies[0].line, '12 Angry Men (1957)');
+  assert.equal(seed.animem[5], 'Tokyo Godfathers (2003)');
+  assert.equal(seed.kdrama[4], 'Beyond Evil (2021)');
+  assert.equal(seed.web[8].line, 'True Detective, Season 1 (2014)');
 });

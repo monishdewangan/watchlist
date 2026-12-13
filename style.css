@@ -3127,7 +3127,7 @@ body::before {
 /* Category chips: one light chip per category, progress as a hairline underneath */
 .categories {
   gap: 8px;
-  min-height: 0;
+  min-height: 50px;
   padding-bottom: 6px;
   scrollbar-width: none;
 }
@@ -3473,6 +3473,10 @@ select {
 
 /* Toolbar: search on its own row, then platform/sort + layout toggle sharing cleanly */
 @media (max-width: 767px) {
+  .categories {
+    min-height: 54px;
+  }
+
   .tools-right {
     flex: 1 1 100%;
     flex-wrap: wrap;

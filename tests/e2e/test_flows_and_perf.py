@@ -49,7 +49,7 @@ def main():
         assert pt.startswith("67 / 166") and "40%" in pt
         page.select_option("#platformFilter", "Prime Video")
         assert page.locator(".card").count() >= 10
-        assert "Leaving around 30 Dec" in page.locator(".card", has_text="The Truman Show").inner_text()
+        assert "Leaving Prime around 30 Dec" in page.locator(".card", has_text="The Truman Show").inner_text()
         page.select_option("#platformFilter", "")
 
         # Rating sort hidden in To Watch + blank years sort last

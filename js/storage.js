@@ -137,7 +137,16 @@ export function syncCuratedBannerState() {
   const active = state.items.filter((i) => !i.deleted);
   const watched = active.filter((i) => i.d === 1);
   const kdramaWatched = watched.filter((i) => i.c === 'kdrama').length;
-  const alreadyCurated = active.length >= 166 && watched.length >= 67 && kdramaWatched >= 3;
+  const hasSig = (cat, title, expectedK = 0) =>
+    active.some((i) => i.c === cat && i.t === title && (!expectedK || i.k === expectedK));
+  const alreadyCurated =
+    active.length >= 166 &&
+    watched.length >= 67 &&
+    kdramaWatched >= 3 &&
+    hasSig('animem', 'Tokyo Godfathers', 6) &&
+    hasSig('kdrama', 'Beyond Evil', 5) &&
+    hasSig('web', 'True Detective, Season 1', 9) &&
+    hasSig('movies', '12 Angry Men', 1);
   if (alreadyCurated) {
     try {
       localStorage.setItem(EDITION_KEY, '1');
@@ -148,11 +157,7 @@ export function syncCuratedBannerState() {
     return;
   }
   banner.hidden = Boolean(!runtime.curatedUpdatePrompt && !runtime.currentUser);
-  const shouldOpenModal =
-    !banner.hidden &&
-    !curatedDialogShown &&
-    active.length >= 50 &&
-    (runtime.curatedUpdatePrompt || kdramaWatched < 3 || watched.length < 67);
+  const shouldOpenModal = !banner.hidden && !curatedDialogShown && active.length >= 50 && !alreadyCurated;
   if (shouldOpenModal) {
     const dlg = document.getElementById('curatedUpdateDialog');
     if (dlg && !dlg.open) {

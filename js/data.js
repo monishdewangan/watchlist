@@ -29,17 +29,20 @@ export const WATCHED_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STORAGE_KEY = 'monish-watchlist-v1';
 export const THEME_KEY = 'monish-watchlist-v1-t';
 export const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
-export const EDITION_KEY = 'monish-watchlist-edition-20261212-v3';
+export const EDITION_KEY = 'monish-watchlist-edition-20261213-v4';
 export const LEGACY_GITHUB_SYNC_KEY = 'monish-watchlist-sync-v1';
 
 export const STREAMING_PLATFORMS = [
   'Netflix',
   'Prime Video',
   'JioHotstar',
-  'Crunchyroll',
   'SonyLIV',
-  'Apple TV+',
-  'MUBI'
+  'Apple TV',
+  'MUBI',
+  'Lionsgate Play',
+  'MGM+ add-on',
+  'Movie Sphere+',
+  'aha'
 ];
 
 // Set to your deployed Cloudflare Worker URL (see worker/README.md) to enable
