@@ -717,6 +717,7 @@ function handleActionClick(e) {
 
   if (target.closest('#headerMenu') && target.dataset.action !== 'toggle-header-menu') {
     setHeaderMenuOpen(false);
+    document.getElementById('headerMenuBtn')?.focus({ preventScroll: true });
   }
   if (target.closest('#cardMenu')) {
     closeCardMenu(false);
