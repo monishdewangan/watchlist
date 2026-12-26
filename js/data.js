@@ -29,13 +29,13 @@ export const WATCHED_AT_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STORAGE_KEY = 'monish-watchlist-v1';
 export const THEME_KEY = 'monish-watchlist-v1-t';
 export const MIGRATION_KEY = 'monish-watchlist-to-watch-v2';
-export const EDITION_KEY = 'monish-watchlist-edition-20261213-v4';
+export const EDITION_KEY = 'monish-watchlist-edition-20261226-v5';
 export const LEGACY_GITHUB_SYNC_KEY = 'monish-watchlist-sync-v1';
 
 export const STREAMING_PLATFORMS = [
+  'JioHotstar',
   'Netflix',
   'Prime Video',
-  'JioHotstar',
   'SonyLIV',
   'Apple TV',
   'MUBI',
@@ -330,10 +330,18 @@ export function normalizeTitleForCompare(title) {
     .trim();
 }
 
+function hasPriorityPlatform(item, platform = 'jiohotstar') {
+  if (!item || !item.note) return false;
+  return parseItemNote(item.note).platforms.some((p) => p.toLowerCase() === platform);
+}
+
 export function sortByCuratedOrder(a, b) {
-  if (a.k && b.k) return a.k - b.k;
-  if (a.k) return -1;
-  if (b.k) return 1;
+  if (a.k && b.k && a.k !== b.k) return a.k - b.k;
+  if (a.k && !b.k) return -1;
+  if (b.k && !a.k) return 1;
+  const aHot = hasPriorityPlatform(a);
+  const bHot = hasPriorityPlatform(b);
+  if (aHot !== bHot) return aHot ? -1 : 1;
   return (a.o || 0) - (b.o || 0);
 }
 

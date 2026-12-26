@@ -44,9 +44,10 @@ def main():
         page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector("#itemsList .card", timeout=6000)
 
-        # Curated default (67 watched / 166 total) + platform filter
+        # Curated default (67 watched / 166 total) + JioHotstar first + platform filter
         pt = page.inner_text("#progressText")
         assert pt.startswith("67 / 166") and "40%" in pt
+        assert page.locator("#itemsList .card .card-title").first.inner_text() == "Schindler's List"
         page.select_option("#platformFilter", "Prime Video")
         assert page.locator(".card").count() >= 10
         assert "Leaving Prime around 30 Dec" in page.locator(".card", has_text="The Truman Show").inner_text()

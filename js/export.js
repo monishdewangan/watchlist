@@ -341,7 +341,7 @@ export function applyCuratedWatchlistNow() {
   closeDialog('backupDialog');
   closeDialog('curatedUpdateDialog');
   render();
-  showToast('Applied Dec 2026 watchlist (67 watched, 99 to watch)', () =>
+  showToast('Applied JioHotstar-first watchlist (67 watched, 99 to watch)', () =>
     restoreItemsSnapshot(prevSnapshot, 'Restored previous list')
   );
 }

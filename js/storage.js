@@ -145,8 +145,10 @@ export function syncCuratedBannerState() {
     kdramaWatched >= 3 &&
     hasSig('animem', 'Tokyo Godfathers', 6) &&
     hasSig('kdrama', 'Beyond Evil', 5) &&
-    hasSig('web', 'True Detective, Season 1', 9) &&
-    hasSig('movies', '12 Angry Men', 1);
+    hasSig('movies', "Schindler's List", 1) &&
+    hasSig('movies', '12 Angry Men', 25) &&
+    hasSig('mseries', 'Planet of the Apes Reboot Trilogy', 4) &&
+    hasSig('web', 'True Detective, Season 1', 4);
   if (alreadyCurated) {
     try {
       localStorage.setItem(EDITION_KEY, '1');

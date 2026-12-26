@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.0] — 2026-12-26
+
+### JioHotstar-First Priority Ordering
+
+- Prioritized **JioHotstar** titles `#1` downward across `Movies` (`#1–#24`), `Movie Series` (`#1–#4`), and `Web Series` (`#1–#5`), while keeping exact relative recommendation ranks inside JioHotstar and other platforms.
+- Placed `JioHotstar` first in `Watch on:` card chips, `STREAMING_PLATFORMS` / `#platformFilter`, and `sortByCuratedOrder` tie-breaks so JioHotstar picks lead both `All` and category views.
+- Updated curated edition detection (`EDITION_KEY` v5) so returning browsers & signed-in accounts receive the 1-click prompt once, and bumped `sw.js` to `watchlist-shell-v17`.
+
 ## [2.3.0] — 2026-12-13
 
 ### Updated Catalog & Streaming Filters

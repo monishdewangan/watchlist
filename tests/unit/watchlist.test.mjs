@@ -5,12 +5,14 @@ import { URL } from 'node:url';
 
 import {
   CATEGORIES,
+  STREAMING_PLATFORMS,
   parseRawTitleYear,
   parseItemNote,
   validateAndSanitizeItem,
   validateAndSanitizePayload,
   mergeItem,
   compareByYear,
+  sortByCuratedOrder,
   filterAndSortItems,
   formatPossessiveName,
   mapFirebaseError,
@@ -249,15 +251,27 @@ test('filterAndSortItems filters by streaming platform and searches notes', () =
   assert.equal(filterAndSortItems(sample, { view: 0, query: 'netflix' })[0].t, 'Zodiac');
 });
 
-test('seed.json contains valid 99 To Watch and 67 Already Watched items (166 total)', () => {
+test('seed.json has 99 To Watch and 67 Watched (JioHotstar first)', () => {
   const seed = JSON.parse(fs.readFileSync(new URL('../../data/seed.json', import.meta.url), 'utf8'));
   const toWatchCount = CATEGORIES.reduce((sum, cat) => sum + (seed[cat.id] || []).length, 0);
   const watchedCount = CATEGORIES.reduce((sum, cat) => sum + ((seed.watched || {})[cat.id] || []).length, 0);
   assert.equal(toWatchCount, 99);
   assert.equal(watchedCount, 67);
   assert.equal(toWatchCount + watchedCount, 166);
-  assert.equal(seed.movies[0].line, '12 Angry Men (1957)');
+  assert.equal(STREAMING_PLATFORMS[0], 'JioHotstar');
+  assert.equal(seed.movies[0].line, "Schindler's List (1993)");
+  assert.equal(seed.movies[24].line, '12 Angry Men (1957)');
+  assert.equal(seed.mseries[3].line, 'Planet of the Apes Reboot Trilogy (2011-2017)');
   assert.equal(seed.animem[5], 'Tokyo Godfathers (2003)');
   assert.equal(seed.kdrama[4], 'Beyond Evil (2021)');
-  assert.equal(seed.web[8].line, 'True Detective, Season 1 (2014)');
+  assert.equal(seed.web[3].line, 'True Detective, Season 1 (2014)');
+  assert.deepEqual(
+    [
+      { id: '1', t: 'Frieren', k: 1, o: 1, note: '' },
+      { id: '2', t: "Schindler's List", k: 1, o: 20, note: 'Watch on: JioHotstar, Prime Video' }
+    ]
+      .sort(sortByCuratedOrder)
+      .map((i) => i.t),
+    ["Schindler's List", 'Frieren']
+  );
 });
